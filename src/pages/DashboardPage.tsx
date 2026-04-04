@@ -298,7 +298,7 @@ function MoversCard({
       <div className={`section-label accent-${accent}`}>{title}</div>
       <div className="movers-list">
         {movers.map((m, i) => (
-          <button key={m.ticker} className="mover-row" onClick={() => onTickerClick(m.ticker)}>
+          <button key={`${m.ticker}-${i}`} className="mover-row" onClick={() => onTickerClick(m.ticker)}>
             <span className="mover-rank">{i + 1}</span>
             <span className="mover-ticker">{m.ticker}</span>
             <span className="mover-name">{m.name?.slice(0, 20) ?? ''}</span>

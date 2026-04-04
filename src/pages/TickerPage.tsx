@@ -112,7 +112,7 @@ export function TickerPage() {
 
     const vol = chart.addHistogramSeries({ priceFormat: { type: 'volume' }, priceScaleId: 'volume' });
     chart.priceScale('volume').applyOptions({ scaleMargins: { top: 0.85, bottom: 0 } });
-    vol.setData(deduped.map((b) => ({ time: toTime(b), value: b.volume, color: b.close >= b.open ? 'rgba(52, 211, 153, 0.3)' : 'rgba(248, 113, 113, 0.3)' })));
+    vol.setData(deduped.map((b) => ({ time: toTime(b), value: Number(b.volume), color: b.close >= b.open ? 'rgba(52, 211, 153, 0.3)' : 'rgba(248, 113, 113, 0.3)' })));
 
     // Overlays
     const addLine = (data: { time: string; value: number }[], color: string, dash = false) => {

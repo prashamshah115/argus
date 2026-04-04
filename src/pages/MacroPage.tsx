@@ -197,7 +197,9 @@ function MultiLineChart<T extends Record<string, unknown>>({ data, series, xKey,
     const x = d3.scaleLinear().domain([0, data.length - 1]).range([0, iW]);
 
     const allVals = data.flatMap((d) => series.map((s) => d[s.key] as number | null).filter((v): v is number => v != null));
-    const y = d3.scaleLinear().domain(d3.extent(allVals) as [number, number]).range([iH, 0]).nice();
+    const [yMin, yMax] = d3.extent(allVals);
+    if (yMin == null || yMax == null) return; // no valid data — bail out
+    const y = d3.scaleLinear().domain([yMin, yMax]).range([iH, 0]).nice();
 
     y.ticks(5).forEach((t) => {
       g.append('line').attr('x1', 0).attr('x2', iW).attr('y1', y(t)).attr('y2', y(t)).attr('stroke', '#1c2028').attr('stroke-width', 0.5);
@@ -256,9 +258,11 @@ function SpreadChart({ data, height }: { data: TreasuryYield[]; height: number }
     svgSel.selectAll('*').remove();
     const g = svgSel.append('g').attr('transform', `translate(${m.left},${m.top})`);
 
+    if (spreads.length < 2) return; // no valid spread data
     const x = d3.scaleLinear().domain([0, spreads.length - 1]).range([0, iW]);
-    const yExt = d3.extent(spreads, (d) => d.spread) as [number, number];
-    const y = d3.scaleLinear().domain(yExt).range([iH, 0]).nice();
+    const [sMin, sMax] = d3.extent(spreads, (d) => d.spread);
+    if (sMin == null || sMax == null) return;
+    const y = d3.scaleLinear().domain([sMin, sMax]).range([iH, 0]).nice();
 
     // Zero line
     g.append('line').attr('x1', 0).attr('x2', iW).attr('y1', y(0)).attr('y2', y(0))
