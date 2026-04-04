@@ -1,0 +1,120 @@
+.ticker-page { display: flex; flex-direction: column; gap: 16px; width: 100%; }
+
+/* Header */
+.ticker-header { display: flex; align-items: flex-end; gap: 16px; flex-wrap: wrap; }
+.ticker-info { display: flex; flex-direction: column; gap: 2px; }
+.ticker-name {
+  font-size: 11px; font-weight: 600; letter-spacing: 0.04em;
+  text-transform: uppercase; color: var(--text-muted);
+}
+.ticker-price-row { display: flex; align-items: baseline; gap: 12px; }
+.ticker-big-price {
+  font-family: var(--font-mono); font-size: 32px; font-weight: 600;
+  color: var(--text-primary);
+}
+.ticker-change {
+  font-family: var(--font-mono); font-size: 14px; font-weight: 600;
+}
+.ticker-change.up { color: var(--green); }
+.ticker-change.down { color: var(--red); }
+
+.ticker-stats { display: flex; gap: 8px; margin-left: auto; flex-wrap: wrap; }
+.ticker-stat {
+  background: var(--bg-secondary); border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg); padding: 8px 14px;
+}
+.ticker-stat-label {
+  font-size: 9px; font-weight: 600; letter-spacing: 0.06em;
+  text-transform: uppercase; color: var(--text-muted); margin-bottom: 2px;
+}
+.ticker-stat-value {
+  font-family: var(--font-mono); font-size: 13px; font-weight: 500;
+  color: var(--text-secondary);
+}
+
+/* Controls */
+.ticker-controls { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+.interval-group {
+  display: flex; gap: 2px; background: var(--bg-tertiary);
+  border-radius: var(--radius-md); padding: 2px;
+}
+.interval-btn {
+  padding: 5px 14px; border-radius: var(--radius-sm); border: none;
+  background: transparent; color: var(--text-muted);
+  font-size: 11px; font-weight: 500; font-family: var(--font-body);
+  cursor: pointer; transition: all 0.12s ease;
+}
+.interval-btn.active { background: var(--bg-hover); color: var(--text-primary); }
+
+.overlay-group { display: flex; gap: 4px; align-items: center; }
+.overlay-btn {
+  padding: 3px 10px; border-radius: var(--radius-sm);
+  font-size: 10px; font-weight: 600; font-family: var(--font-mono);
+  cursor: pointer; transition: all 0.12s ease;
+}
+
+/* Chart card */
+.chart-card {
+  background: var(--bg-secondary); border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-xl); padding: 4px; overflow: hidden;
+}
+.chart-placeholder {
+  height: 500px; display: flex; align-items: center; justify-content: center;
+  color: var(--text-muted);
+}
+
+/* Tabs */
+.ticker-tabs {
+  display: flex; gap: 2px; background: var(--bg-tertiary);
+  border-radius: var(--radius-lg); padding: 3px; width: fit-content;
+}
+.ticker-tab {
+  display: flex; align-items: center; gap: 6px;
+  padding: 7px 18px; border-radius: var(--radius-md); border: none;
+  background: transparent; color: var(--text-muted);
+  font-family: var(--font-body); font-size: 12px; font-weight: 500;
+  cursor: pointer; transition: all 0.12s ease;
+}
+.ticker-tab:hover { color: var(--text-secondary); }
+.ticker-tab.active { background: var(--bg-hover); color: var(--text-primary); }
+
+/* Tab content cards */
+.tab-card {
+  background: var(--bg-secondary); border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-xl); padding: 20px;
+}
+
+/* Overview grid */
+.overview-grid {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 12px;
+}
+.ov-item { }
+.ov-label {
+  font-size: 10px; font-weight: 600; letter-spacing: 0.06em;
+  text-transform: uppercase; color: var(--text-muted); margin-bottom: 3px;
+}
+.ov-value {
+  font-family: var(--font-mono); font-size: 15px; font-weight: 500;
+  color: var(--text-primary);
+}
+.ov-value.up { color: var(--green); }
+.ov-value.down { color: var(--red); }
+
+/* Financials bars */
+.fin-row { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.fin-row .card { min-width: 0; }
+
+/* Dividends table */
+.div-table { width: 100%; border-collapse: collapse; }
+.div-table th {
+  padding: 6px 10px; font-size: 10px; font-weight: 600;
+  letter-spacing: 0.05em; text-transform: uppercase; color: var(--text-muted);
+  border-bottom: 1px solid var(--border); text-align: left;
+}
+.div-table th.r { text-align: right; }
+.div-table td {
+  padding: 6px 10px; font-family: var(--font-mono); font-size: 12px;
+  color: var(--text-secondary); border-bottom: 1px solid var(--border-subtle);
+}
+.div-table td.r { text-align: right; }

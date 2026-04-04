@@ -1,0 +1,300 @@
+/**
+ * Typed SDK bridge for the renderer process.
+ * Calls window.argus.invoke() under the hood — credentials stay in main process.
+ */
+import type {
+  OHLCVBar,
+  OHLCVParams,
+  OHLCVMultiParams,
+  ReturnData,
+  LatestPrice,
+  Financial,
+  FinancialsParams,
+  MetricParams,
+  MetricDataPoint,
+  UniverseEntry,
+  UniverseFilters,
+  SectorSummary,
+  Dividend,
+  StockSplit,
+  TreasuryYield,
+  YieldCurvePoint,
+  InflationData,
+  LaborMarketData,
+  InflationExpectation,
+  DateRangeParams,
+  OptionChain,
+  OptionChainParams,
+  OptionSurfaceParams,
+  IVSurfacePoint,
+  GreeksSnapshot,
+  OIProfilePoint,
+  VolumeProfilePoint,
+  PutCall,
+  QueryResult,
+  SchemaColumn,
+} from '@dataplat/sdk';
+
+async function invoke<T>(channel: string, data?: unknown): Promise<T> {
+  return window.argus.invoke(channel, data) as Promise<T>;
+}
+
+// ── OHLCV ──────────────────────────────────────────────────────────
+
+export async function getOHLCV(params: OHLCVParams): Promise<OHLCVBar[]> {
+  return invoke('argus:ohlcv:get', params);
+}
+
+export async function getOHLCVMulti(params: OHLCVMultiParams): Promise<OHLCVBar[]> {
+  return invoke('argus:ohlcv:multi', params);
+}
+
+export async function getReturns(
+  tickers: string[],
+  start: string,
+  end: string,
+): Promise<ReturnData[]> {
+  return invoke('argus:ohlcv:returns', { tickers, start, end });
+}
+
+export async function getLatestPrices(tickers: string[]): Promise<LatestPrice[]> {
+  return invoke('argus:ohlcv:latest', { tickers });
+}
+
+// ── Financials ─────────────────────────────────────────────────────
+
+export async function getFinancials(params: FinancialsParams): Promise<Financial[]> {
+  return invoke('argus:financials:get', params);
+}
+
+export async function getMetric(params: MetricParams): Promise<MetricDataPoint[]> {
+  return invoke('argus:financials:metric', params);
+}
+
+// ── Universe ───────────────────────────────────────────────────────
+
+export async function getUniverse(filters?: UniverseFilters): Promise<UniverseEntry[]> {
+  return invoke('argus:universe:list', filters);
+}
+
+export async function searchTickers(query: string, limit?: number): Promise<UniverseEntry[]> {
+  return invoke('argus:universe:search', { query, limit });
+}
+
+export async function getTicker(ticker: string): Promise<UniverseEntry | null> {
+  return invoke('argus:universe:detail', { ticker });
+}
+
+export async function getSectors(): Promise<SectorSummary[]> {
+  return invoke('argus:universe:sectors');
+}
+
+// ── Dividends ──────────────────────────────────────────────────────
+
+export async function getDividends(ticker: string): Promise<Dividend[]> {
+  return invoke('argus:dividends:get', { ticker });
+}
+
+export async function getDividendCalendar(start: string, end: string): Promise<Dividend[]> {
+  return invoke('argus:dividends:calendar', { start, end });
+}
+
+// ── Splits ─────────────────────────────────────────────────────────
+
+export async function getSplits(ticker: string): Promise<StockSplit[]> {
+  return invoke('argus:splits:get', { ticker });
+}
+
+// ── Macro ──────────────────────────────────────────────────────────
+
+export async function getTreasuryYields(params?: DateRangeParams): Promise<TreasuryYield[]> {
+  return invoke('argus:macro:yields', params);
+}
+
+export async function getYieldCurve(date: string): Promise<YieldCurvePoint[]> {
+  return invoke('argus:macro:yieldcurve', { date });
+}
+
+export async function getInflation(params?: DateRangeParams): Promise<InflationData[]> {
+  return invoke('argus:macro:inflation', params);
+}
+
+export async function getLaborMarket(params?: DateRangeParams): Promise<LaborMarketData[]> {
+  return invoke('argus:macro:labor', params);
+}
+
+export async function getInflationExpectations(
+  params?: DateRangeParams,
+): Promise<InflationExpectation[]> {
+  return invoke('argus:macro:inflexp', params);
+}
+
+// ── Options ────────────────────────────────────────────────────────
+
+export async function getOptionChain(params: OptionChainParams): Promise<OptionChain> {
+  return invoke('argus:options:chain', params);
+}
+
+export async function getExpirations(
+  underlying: string,
+  snapshotDate?: string,
+): Promise<string[]> {
+  return invoke('argus:options:expirations', { underlying, snapshotDate });
+}
+
+export async function getIVSurface(params: OptionSurfaceParams): Promise<IVSurfacePoint[]> {
+  return invoke('argus:options:ivsurface', params);
+}
+
+export async function getIVSkew(params: OptionChainParams): Promise<IVSurfacePoint[]> {
+  return invoke('argus:options:ivskew', params);
+}
+
+export async function getGreeksSnapshot(params: OptionChainParams): Promise<GreeksSnapshot[]> {
+  return invoke('argus:options:greeks', params);
+}
+
+export async function getIVHistory(
+  underlying: string,
+  strike: number,
+  expiration: string,
+  putCall: PutCall,
+): Promise<{ date: string; impliedVol: number }[]> {
+  return invoke('argus:options:ivhistory', { underlying, strike, expiration, putCall });
+}
+
+export async function getOpenInterestProfile(
+  params: OptionChainParams,
+): Promise<OIProfilePoint[]> {
+  return invoke('argus:options:oi', params);
+}
+
+export async function getVolumeProfile(
+  params: OptionChainParams,
+): Promise<VolumeProfilePoint[]> {
+  return invoke('argus:options:volume', params);
+}
+
+// ── Raw SQL ────────────────────────────────────────────────────────
+
+export async function rawQuery<T = Record<string, unknown>>(
+  sql: string,
+): Promise<QueryResult<T>> {
+  return invoke('argus:sql:query', { sql });
+}
+
+export async function getSchema(): Promise<SchemaColumn[]> {
+  return invoke('argus:sql:schema');
+}
+
+// ── Market ─────────────────────────────────────────────────────────
+
+import type {
+  Mover, SectorPerformance, MiniBar, TreemapTicker, MomentumBar, ScreenerRow, CorrelationPair,
+  ATMIVPoint, IVGauge, PutCallRatioPoint, GEXPoint,
+  TermStructurePoint, SkewPoint, OIWallPoint,
+  UnusualContract, ChainRow,
+} from '@dataplat/sdk';
+
+export async function getTopMovers(
+  direction: 'gainers' | 'losers',
+  limit?: number,
+): Promise<Mover[]> {
+  return invoke('argus:market:movers', { direction, limit });
+}
+
+export async function getMostActive(limit?: number): Promise<Mover[]> {
+  return invoke('argus:market:active', { limit });
+}
+
+export async function getSectorPerformance(days?: number): Promise<SectorPerformance[]> {
+  return invoke('argus:market:sectors', { days });
+}
+
+export async function getSparklines(
+  tickers: string[],
+  days?: number,
+): Promise<Record<string, MiniBar[]>> {
+  return invoke('argus:market:sparklines', { tickers, days });
+}
+
+export async function getTreemapData(): Promise<TreemapTicker[]> {
+  return invoke('argus:market:treemap');
+}
+
+export async function getMomentumVelocity(
+  ticker: string,
+  weeks?: number,
+): Promise<MomentumBar[]> {
+  return invoke('argus:market:momentum', { ticker, weeks });
+}
+
+export async function getScreenerData(): Promise<ScreenerRow[]> {
+  return invoke('argus:market:screener');
+}
+
+export async function getCorrelationMatrix(
+  tickers: string[], days?: number,
+): Promise<CorrelationPair[]> {
+  return invoke('argus:market:correlation', { tickers, days });
+}
+
+// ── Derivatives ────────────────────────────────────────────────────
+
+export async function getATMIVHistory(underlying: string, days?: number): Promise<ATMIVPoint[]> {
+  return invoke('argus:deriv:ivhistory', { underlying, days });
+}
+
+export async function getIVGauge(underlying: string): Promise<IVGauge | null> {
+  return invoke('argus:deriv:ivgauge', { underlying });
+}
+
+export async function getPutCallRatio(underlying: string, days?: number): Promise<PutCallRatioPoint[]> {
+  return invoke('argus:deriv:pcratio', { underlying, days });
+}
+
+export async function getGEX(underlying: string, snapshotDate?: string): Promise<GEXPoint[]> {
+  return invoke('argus:deriv:gex', { underlying, snapshotDate });
+}
+
+export async function getIVTermStructure(underlying: string, snapshotDate?: string): Promise<TermStructurePoint[]> {
+  return invoke('argus:deriv:termstructure', { underlying, snapshotDate });
+}
+
+export async function getSkewHistory(underlying: string, days?: number): Promise<SkewPoint[]> {
+  return invoke('argus:deriv:skew', { underlying, days });
+}
+
+export async function getHVvsIV(
+  underlying: string, days?: number,
+): Promise<import('@dataplat/sdk').HVvsIVPoint[]> {
+  return invoke('argus:deriv:hviv', { underlying, days });
+}
+
+export async function getOIWalls(underlying: string, snapshotDate?: string): Promise<OIWallPoint[]> {
+  return invoke('argus:deriv:oiwalls', { underlying, snapshotDate });
+}
+
+export async function getUnusualActivity(
+  underlying: string, minVolRatio?: number, minVolume?: number, limit?: number,
+): Promise<UnusualContract[]> {
+  return invoke('argus:deriv:unusual', { underlying, minVolRatio, minVolume, limit });
+}
+
+export async function getVolumeGtOI(
+  underlying: string, minVolume?: number, limit?: number,
+): Promise<UnusualContract[]> {
+  return invoke('argus:deriv:volgtoi', { underlying, minVolume, limit });
+}
+
+export async function getChainTable(
+  underlying: string, expiration: string,
+): Promise<ChainRow[]> {
+  return invoke('argus:deriv:chain', { underlying, expiration });
+}
+
+// ── Status ─────────────────────────────────────────────────────────
+
+export async function ping(): Promise<boolean> {
+  return invoke('argus:status:ping');
+}
