@@ -73,7 +73,7 @@ export function TickerPage() {
   useEffect(() => {
     if (!ticker) return;
     Promise.all([
-      getFinancials({ ticker, timeframe: 'quarterly', limit: 16 }),
+      getFinancials({ ticker, limit: 40 }),
       getDividends(ticker),
       getSplits(ticker),
       getOHLCVMulti({ tickers: [ticker, 'SPY'], interval: '1d', start: new Date(Date.now() - 365 * 86400000).toISOString().slice(0, 10) }),
@@ -267,7 +267,8 @@ function OvItem({ label, value, up, plain }: { label: string; value: string; up?
 function FinancialsTab({ financials }: { financials: Financial[] }) {
   const ref = useRef<HTMLDivElement>(null);
   const svgRef = useRef<SVGSVGElement>(null);
-  const quarterly = [...financials].filter((f) => f.timeframe === 'quarterly').reverse().slice(-12);
+  const hasQuarterly = financials.some((f) => f.timeframe === 'quarterly');
+  const quarterly = [...financials].filter((f) => f.timeframe === (hasQuarterly ? 'quarterly' : 'annual')).reverse().slice(-12);
 
   useEffect(() => {
     const container = ref.current; const svg = svgRef.current;
@@ -320,7 +321,7 @@ function FinancialsTab({ financials }: { financials: Financial[] }) {
 
   return (
     <div className="tab-card">
-      <div className="section-label">REVENUE & NET INCOME · QUARTERLY</div>
+      <div className="section-label">REVENUE & NET INCOME · {hasQuarterly ? 'QUARTERLY' : 'ANNUAL'}</div>
       {quarterly.length === 0 ? <div style={{ color: 'var(--text-muted)', padding: 24 }}>No financial data available</div> : (
         <div ref={ref} style={{ width: '100%' }}><svg ref={svgRef} /></div>
       )}

@@ -1,3 +1,4 @@
+import 'dotenv/config';
 import { app, BrowserWindow, ipcMain } from 'electron';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -8,13 +9,14 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 // ── ClickHouse connection ──────────────────────────────────────────
 // Reads from env vars; falls back to ClickHouse Cloud defaults
+const chPort = Number(process.env['CLICKHOUSE_PORT'] ?? 8443);
 const client = new DataPlatClient({
   host: process.env['CLICKHOUSE_HOST'] ?? 'w8zmahtlxj.us-west-2.aws.clickhouse.cloud',
-  port: Number(process.env['CLICKHOUSE_PORT'] ?? 8443),
+  port: chPort,
   user: process.env['CLICKHOUSE_USER'] ?? 'default',
   password: process.env['CLICKHOUSE_PASSWORD'] ?? '',
-  database: process.env['CLICKHOUSE_DATABASE'] ?? 'default',
-  secure: true,
+  database: process.env['CLICKHOUSE_DATABASE'] ?? 'dataplat',
+  secure: chPort === 8443,
 });
 
 let mainWindow: BrowserWindow | null = null;
