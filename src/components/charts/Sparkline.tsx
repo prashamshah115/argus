@@ -1,94 +1,62 @@
-import { useRef, useEffect } from 'react';
-import { createChart, ColorType, type IChartApi } from 'lightweight-charts';
-import type { MiniBar } from '@dataplat/sdk';
+import { useMemo } from 'react';
 
 interface SparklineProps {
-  data: MiniBar[];
+  /** Array of numeric values (close prices, or raw numbers) */
+  data: number[] | { close: number }[];
   width?: number;
   height?: number;
-  /** Override line color. Defaults to green if up, red if down. */
-  color?: string;
+  className?: string;
 }
 
-export function Sparkline({ data, width = 80, height = 28, color }: SparklineProps) {
-  const containerRef = useRef<HTMLDivElement>(null);
-  const chartRef = useRef<IChartApi | null>(null);
+/**
+ * Tiny inline SVG sparkline. No axes, no labels, no tooltips.
+ * Color: green if last > first, red if down.
+ */
+export function Sparkline({ data, width = 64, height = 24, className }: SparklineProps) {
+  const values = useMemo(
+    () => data.map((d) => (typeof d === 'number' ? d : d.close)),
+    [data],
+  );
 
-  useEffect(() => {
-    const container = containerRef.current;
-    if (!container || data.length < 2) return;
+  if (values.length < 2) return null;
 
-    if (chartRef.current) {
-      chartRef.current.remove();
-      chartRef.current = null;
-    }
+  const min = Math.min(...values);
+  const max = Math.max(...values);
+  const range = max - min || 1;
+  const pad = 2;
 
-    const first = data[0]!.close;
-    const last = data.at(-1)!.close;
-    const isUp = last >= first;
-    const lineColor = color ?? (isUp ? '#34d399' : '#f87171');
+  const points = values
+    .map((v, i) => {
+      const x = pad + (i / (values.length - 1)) * (width - pad * 2);
+      const y = pad + (1 - (v - min) / range) * (height - pad * 2);
+      return `${x},${y}`;
+    })
+    .join(' ');
 
-    const chart = createChart(container, {
-      width,
-      height,
-      layout: {
-        background: { type: ColorType.Solid, color: 'transparent' },
-        textColor: 'transparent',
-        attributionLogo: false,
-      },
-      grid: {
-        vertLines: { visible: false },
-        horzLines: { visible: false },
-      },
-      crosshair: {
-        vertLine: { visible: false },
-        horzLine: { visible: false },
-      },
-      timeScale: { visible: false },
-      rightPriceScale: { visible: false },
-      leftPriceScale: { visible: false },
-      handleScroll: false,
-      handleScale: false,
-    });
+  const first = values[0]!;
+  const last = values[values.length - 1]!;
+  const color = last >= first ? '#34d399' : '#f87171';
 
-    chartRef.current = chart;
+  const firstX = pad;
+  const lastX = pad + ((values.length - 1) / (values.length - 1)) * (width - pad * 2);
+  const areaPath = `M ${points.split(' ').join(' L ')} L ${lastX},${height} L ${firstX},${height} Z`;
 
-    const series = chart.addAreaSeries({
-      lineColor,
-      topColor: lineColor + '20',
-      bottomColor: 'transparent',
-      lineWidth: 2,
-      crosshairMarkerVisible: false,
-      priceLineVisible: false,
-      lastValueVisible: false,
-    });
-
-    // Deduplicate times
-    const seen = new Set<string>();
-    const cleaned = data.filter((d) => {
-      if (seen.has(d.time)) return false;
-      seen.add(d.time);
-      return true;
-    });
-
-    series.setData(
-      cleaned.map((d) => ({
-        time: d.time as import('lightweight-charts').Time,
-        value: d.close,
-      })),
-    );
-
-    chart.timeScale().fitContent();
-
-    return () => {
-      chart.remove();
-      chartRef.current = null;
-    };
-  }, [data, width, height, color]);
-
-  if (data.length < 2) {
-    return <div style={{ width, height }} />;
-  }
-
-  return <div ref={containerRef} style={{ width, height, overflow: 'hidden' }} />;
+  return (
+    <svg
+      width={width}
+      height={height}
+      viewBox={`0 0 ${width} ${height}`}
+      className={className}
+    >
+      <path d={areaPath} fill={color} opacity={0.12} />
+      <polyline
+        points={points}
+        fill="none"
+        stroke={color}
+        strokeWidth={1.5}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
 }

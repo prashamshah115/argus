@@ -1,12 +1,12 @@
 import { Routes, Route, Navigate } from 'react-router-dom';
-import { AppShell } from './components/layout/AppShell';
-import { DashboardPage } from './pages/DashboardPage';
-import { TickerPage } from './pages/TickerPage';
-import { OptionsPage } from './pages/OptionsPage';
-import { ScreenerPage } from './pages/ScreenerPage';
-import { MacroPage } from './pages/MacroPage';
-import { ComparePage } from './pages/ComparePage';
-import { SignalsPage } from './pages/SignalsPage';
+import { AppShell } from './components/layout/app-shell';
+import { DashboardPage } from './pages/dashboard/page';
+import { TickerPage } from './pages/ticker/page';
+import { OptionsPage } from './pages/options/page';
+import { ScreenerPage } from './pages/screener/page';
+import { MacroPage } from './pages/macro/page';
+import { ComparePage } from './pages/compare/page';
+import { SignalsPage } from './pages/signals/page';
 
 export function App() {
   return (

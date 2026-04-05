@@ -48,6 +48,20 @@ import {
   getOIWalls,
   rawQuery,
   getSchema,
+  getMarketBreadth,
+  get52WeekHighLowCounts,
+  get52WeekHighs,
+  get52WeekLows,
+  getDividendChanges,
+  getNotableInsiderBuys,
+  getUpcomingDividends,
+  getInsiderTrades,
+  getInsiderMonthly,
+  getInstitutionalHolders,
+  getMaterialEvents,
+  getSecFilings,
+  getDilutionSnapshot,
+  getDilutionTimeSeries,
 } from '@dataplat/sdk';
 
 /**
@@ -256,5 +270,63 @@ export function registerIpcHandlers(ipcMain: IpcMain, client: DataPlatClient): v
   // ── Status ─────────────────────────────────────────────────────
   ipcMain.handle('argus:status:ping', async () => {
     return client.ping();
+  });
+
+  // ── Signals ────────────────────────────────────────────────────
+  ipcMain.handle('argus:signals:breadth', async () => {
+    return getMarketBreadth(client);
+  });
+
+  ipcMain.handle('argus:signals:hilo-counts', async () => {
+    return get52WeekHighLowCounts(client);
+  });
+
+  ipcMain.handle('argus:signals:highs', async (_e, params) => {
+    return get52WeekHighs(client, params?.limit);
+  });
+
+  ipcMain.handle('argus:signals:lows', async (_e, params) => {
+    return get52WeekLows(client, params?.limit);
+  });
+
+  ipcMain.handle('argus:signals:div-changes', async (_e, params) => {
+    return getDividendChanges(client, params?.limit);
+  });
+
+  ipcMain.handle('argus:signals:insider-buys', async (_e, params) => {
+    return getNotableInsiderBuys(client, params?.limit);
+  });
+
+  ipcMain.handle('argus:signals:upcoming-divs', async (_e, params) => {
+    return getUpcomingDividends(client, params?.limit);
+  });
+
+  // ── SEC ─────────────────────────────────────────────────────────
+  ipcMain.handle('argus:sec:insider-trades', async (_e, params) => {
+    return getInsiderTrades(client, params.ticker, params.days, params.limit);
+  });
+
+  ipcMain.handle('argus:sec:insider-monthly', async (_e, params) => {
+    return getInsiderMonthly(client, params.ticker, params.days);
+  });
+
+  ipcMain.handle('argus:sec:holders', async (_e, params) => {
+    return getInstitutionalHolders(client, params.ticker, params.limit);
+  });
+
+  ipcMain.handle('argus:sec:events', async (_e, params) => {
+    return getMaterialEvents(client, params.ticker, params.days, params.limit);
+  });
+
+  ipcMain.handle('argus:sec:filings', async (_e, params) => {
+    return getSecFilings(client, params.ticker, params.days, params.limit);
+  });
+
+  ipcMain.handle('argus:sec:dilution', async (_e, params) => {
+    return getDilutionSnapshot(client, params.ticker);
+  });
+
+  ipcMain.handle('argus:sec:dilution-timeseries', async (_e, params) => {
+    return getDilutionTimeSeries(client, params.ticker, params.periods);
   });
 }

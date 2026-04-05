@@ -293,6 +293,88 @@ export async function getChainTable(
   return invoke('argus:deriv:chain', { underlying, expiration });
 }
 
+// ── Signals ────────────────────────────────────────────────────────
+
+import type {
+  MarketBreadth,
+  HighLowCounts,
+  HighLowTicker,
+  DividendChange as SDKDividendChange,
+  NotableInsiderBuy,
+  UpcomingDividend,
+  InsiderTrade,
+  InsiderMonthly,
+  InstitutionalHolder,
+  MaterialEvent,
+  SecFiling,
+  DilutionSnapshot,
+  DilutionTimeSeriesPoint,
+} from '@dataplat/sdk';
+
+export type { MarketBreadth, HighLowCounts, HighLowTicker, NotableInsiderBuy, UpcomingDividend };
+export type { InsiderTrade, InsiderMonthly, InstitutionalHolder, MaterialEvent, SecFiling, DilutionSnapshot, DilutionTimeSeriesPoint };
+export type { SDKDividendChange };
+
+export async function getMarketBreadth(): Promise<MarketBreadth> {
+  return invoke('argus:signals:breadth');
+}
+
+export async function get52WeekHighLowCounts(): Promise<HighLowCounts> {
+  return invoke('argus:signals:hilo-counts');
+}
+
+export async function get52WeekHighs(limit?: number): Promise<HighLowTicker[]> {
+  return invoke('argus:signals:highs', { limit });
+}
+
+export async function get52WeekLows(limit?: number): Promise<HighLowTicker[]> {
+  return invoke('argus:signals:lows', { limit });
+}
+
+export async function getDividendChanges(limit?: number): Promise<SDKDividendChange[]> {
+  return invoke('argus:signals:div-changes', { limit });
+}
+
+export async function getNotableInsiderBuys(limit?: number): Promise<NotableInsiderBuy[]> {
+  return invoke('argus:signals:insider-buys', { limit });
+}
+
+export async function getUpcomingDividends(limit?: number): Promise<UpcomingDividend[]> {
+  return invoke('argus:signals:upcoming-divs', { limit });
+}
+
+// ── SEC ────────────────────────────────────────────────────────────
+
+export async function getInsiderTrades(ticker: string, days?: number, limit?: number): Promise<InsiderTrade[]> {
+  return invoke('argus:sec:insider-trades', { ticker, days, limit });
+}
+
+export async function getInsiderMonthly(ticker: string, days?: number): Promise<InsiderMonthly[]> {
+  return invoke('argus:sec:insider-monthly', { ticker, days });
+}
+
+export async function getInstitutionalHolders(ticker: string, limit?: number): Promise<InstitutionalHolder[]> {
+  return invoke('argus:sec:holders', { ticker, limit });
+}
+
+export async function getMaterialEvents(ticker: string, days?: number, limit?: number): Promise<MaterialEvent[]> {
+  return invoke('argus:sec:events', { ticker, days, limit });
+}
+
+export async function getSecFilings(ticker: string, days?: number, limit?: number): Promise<SecFiling[]> {
+  return invoke('argus:sec:filings', { ticker, days, limit });
+}
+
+export async function getDilutionSnapshot(ticker: string): Promise<DilutionSnapshot | null> {
+  return invoke('argus:sec:dilution', { ticker });
+}
+
+export async function getDilutionTimeSeries(
+  ticker: string, periods?: 'annual' | 'quarterly',
+): Promise<DilutionTimeSeriesPoint[]> {
+  return invoke('argus:sec:dilution-timeseries', { ticker, periods });
+}
+
 // ── Status ─────────────────────────────────────────────────────────
 
 export async function ping(): Promise<boolean> {
