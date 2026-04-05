@@ -1,0 +1,115 @@
+.signals-page { display: flex; flex-direction: column; gap: 12px; width: 100%; }
+.signals-loading { padding: 48px; display: flex; flex-direction: column; gap: 12px; }
+.signals-title {
+  font-family: var(--font-display); font-size: 22px; font-weight: 600;
+  color: var(--text-primary);
+  background: var(--chart-8-dim);
+  padding: 12px 20px; border-radius: var(--radius-xl);
+  border-left: 3px solid var(--chart-8);
+}
+
+.signals-empty {
+  color: var(--text-muted); font-size: 13px; padding: 24px; text-align: center;
+}
+
+/* ── 52-Week Highs & Lows ──────────────────────────────────────── */
+.signals-hilo-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.signals-highs { border-top: 2px solid var(--green); }
+.signals-lows { border-top: 2px solid var(--red); }
+
+.signals-list { display: flex; flex-direction: column; }
+
+.signal-row {
+  display: grid;
+  grid-template-columns: 24px 56px 1fr auto auto;
+  gap: 6px;
+  align-items: center;
+  padding: 6px 8px;
+  border-radius: var(--radius-md);
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  text-align: left;
+  width: 100%;
+  transition: background 0.1s ease;
+}
+
+.signal-row:hover { background: var(--bg-tertiary); }
+
+.signal-rank {
+  font-family: var(--font-mono); font-size: 11px; font-weight: 500;
+  color: var(--text-muted); text-align: center;
+}
+
+.signal-ticker {
+  font-family: var(--font-mono); font-size: 13px; font-weight: 700;
+  color: var(--text-primary);
+}
+
+.signal-name {
+  font-size: 13px; color: var(--text-muted);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+
+.signal-price {
+  font-family: var(--font-mono); font-size: 13px;
+  color: var(--text-secondary); text-align: right;
+}
+
+.signal-change {
+  font-family: var(--font-mono); font-size: 13px; font-weight: 600;
+  text-align: right; min-width: 64px;
+}
+
+.signal-change.up { color: var(--green); }
+.signal-change.down { color: var(--red); }
+
+/* ── Dividend Changes ──────────────────────────────────────────── */
+.signals-div-card { padding: 16px; }
+
+.signals-div-tbl { width: 100%; border-collapse: collapse; }
+
+.sig-th {
+  padding: 8px 12px; font-size: 11px; font-weight: 600;
+  letter-spacing: 0.05em; text-transform: uppercase;
+  color: var(--text-muted); border-bottom: 1px solid var(--border);
+  text-align: left;
+}
+
+.sig-th.r { text-align: right; }
+
+.sig-div-row {
+  cursor: pointer; transition: background 0.08s ease;
+}
+
+.sig-div-row:hover { background: var(--bg-tertiary); }
+.sig-div-row.div-increase { background: rgba(52, 211, 153, 0.04); }
+.sig-div-row.div-decrease { background: rgba(248, 113, 113, 0.04); }
+.sig-div-row.div-increase:hover { background: var(--green-dim); }
+.sig-div-row.div-decrease:hover { background: var(--red-dim); }
+
+.sig-td {
+  padding: 8px 12px; border-bottom: 1px solid var(--border-subtle);
+  color: var(--text-secondary); font-size: 14px;
+}
+
+.sig-td.r { text-align: right; }
+.sig-td.mono { font-family: var(--font-mono); font-size: 13px; }
+.sig-td.dim { color: var(--text-muted); }
+.sig-td.up { color: var(--green); }
+.sig-td.down { color: var(--red); }
+
+.sig-td.sig-ticker {
+  font-family: var(--font-mono); font-weight: 700;
+  color: var(--accent); font-size: 14px;
+}
+
+.sig-td.sig-name {
+  color: var(--text-secondary);
+  max-width: 240px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}

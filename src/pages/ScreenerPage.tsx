@@ -6,6 +6,17 @@ import type { ScreenerRow } from '@dataplat/sdk';
 import { formatCurrency, formatPercent, formatLargeNumber } from '@dataplat/sdk';
 import { Filter, ArrowUpDown, ArrowUp, ArrowDown } from 'lucide-react';
 
+/** Map change % to 7-stop heatmap background color */
+function heatColor(pct: number): string {
+  if (pct <= -5) return 'var(--heat-neg-strong)';
+  if (pct <= -3) return 'var(--heat-neg)';
+  if (pct <= -1) return 'var(--heat-neg-light)';
+  if (pct < 1) return 'var(--heat-neutral)';
+  if (pct < 3) return 'var(--heat-pos-light)';
+  if (pct < 5) return 'var(--heat-pos)';
+  return 'var(--heat-pos-strong)';
+}
+
 type SortKey = keyof ScreenerRow;
 type SortDir = 'asc' | 'desc';
 
@@ -108,7 +119,7 @@ export function ScreenerPage() {
                 <td className="s-td s-name-cell">{r.name.slice(0, 30)}</td>
                 <td className="s-td s-sector">{r.sector}</td>
                 <td className="s-td r mono">{formatCurrency(r.close)}</td>
-                <td className={`s-td r mono ${r.changePct >= 0 ? 'up' : 'down'}`}>{formatPercent(r.changePct)}</td>
+                <td className="s-td r mono" style={{ background: heatColor(r.changePct), color: 'var(--text-primary)' }}>{formatPercent(r.changePct)}</td>
                 <td className="s-td r mono">{formatLargeNumber(r.marketCap)}</td>
                 <td className="s-td r mono dim">{r.pe != null ? r.pe.toFixed(1) : '—'}</td>
                 <td className="s-td r mono">{r.revenue != null ? formatLargeNumber(r.revenue) : '—'}</td>

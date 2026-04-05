@@ -1,6 +1,6 @@
 .macro-page { display: flex; flex-direction: column; gap: 12px; width: 100%; }
 .macro-loading { padding: 48px; display: flex; flex-direction: column; gap: 12px; }
-.macro-title { font-family: var(--font-display); font-size: 18px; font-weight: 600; color: var(--text-primary); }
+.macro-title { font-family: var(--font-display); font-size: 22px; font-weight: 600; color: var(--text-primary); }
 
 .macro-row-1 {
   display: grid;
@@ -14,5 +14,35 @@
   gap: 12px;
 }
 
+.macro-small-multiples {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+}
+
 .macro-row-1 .card,
-.macro-row-2 .card { min-width: 0; }
+.macro-row-2 .card,
+.macro-small-multiples .card { min-width: 0; }
+
+.macro-metric-header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-bottom: 4px;
+}
+
+.macro-metric-value {
+  font-family: var(--font-mono);
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.macro-metric-dir {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.macro-metric-dir.up { color: var(--green); }
+.macro-metric-dir.down { color: var(--red); }

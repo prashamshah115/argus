@@ -6,6 +6,7 @@ import { OptionsPage } from './pages/OptionsPage';
 import { ScreenerPage } from './pages/ScreenerPage';
 import { MacroPage } from './pages/MacroPage';
 import { ComparePage } from './pages/ComparePage';
+import { SignalsPage } from './pages/SignalsPage';
 
 export function App() {
   return (
@@ -18,6 +19,7 @@ export function App() {
         <Route path="/screener" element={<ScreenerPage />} />
         <Route path="/macro" element={<MacroPage />} />
         <Route path="/compare" element={<ComparePage />} />
+        <Route path="/signals" element={<SignalsPage />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </AppShell>
