@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 
 interface NavItem {
@@ -33,11 +34,23 @@ const NAV_ITEMS: NavItem[] = [
     label: 'Compare',
     icon: 'M18 20V10 M12 20V4 M6 20V14',
   },
+  {
+    path: '/signals',
+    label: 'Signals',
+    icon: 'M13 2L3 14h9l-1 8 10-12h-9l1-8',
+  },
 ];
 
 export function Sidebar() {
   const navigate = useNavigate();
   const location = useLocation();
+  const [tickerInput, setTickerInput] = useState('');
+  const [showTickerInput, setShowTickerInput] = useState(false);
+
+  function goToTicker() {
+    const t = tickerInput.trim().toUpperCase();
+    if (t) { navigate(`/ticker/${t}`); setTickerInput(''); setShowTickerInput(false); }
+  }
 
   return (
     <nav style={{
@@ -50,6 +63,7 @@ export function Sidebar() {
       alignItems: 'center',
       paddingTop: 48,
       gap: 4,
+      position: 'relative',
     }}>
       {/* Logo mark — below macOS traffic lights */}
       <div style={{
@@ -69,6 +83,48 @@ export function Sidebar() {
         A
       </div>
 
+      {/* Ticker quick-nav */}
+      <div style={{ position: 'relative', marginBottom: 4 }}>
+        <button
+          onClick={() => setShowTickerInput((v) => !v)}
+          title="Go to ticker"
+          style={{
+            width: 36, height: 36, borderRadius: 'var(--radius-md)', border: 'none',
+            background: showTickerInput ? 'rgba(232, 121, 249, 0.08)' : 'transparent',
+            cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center',
+            transition: 'background 0.12s ease',
+          }}
+          onMouseEnter={(e) => { if (!showTickerInput) e.currentTarget.style.background = 'var(--bg-hover)'; }}
+          onMouseLeave={(e) => { if (!showTickerInput) e.currentTarget.style.background = 'transparent'; }}
+        >
+          <svg width={18} height={18} viewBox="0 0 24 24" fill="none" stroke={showTickerInput ? 'var(--chart-8)' : 'var(--text-muted)'} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round">
+            <path d="M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16z M21 21l-4.35-4.35" />
+          </svg>
+        </button>
+        {showTickerInput && (
+          <div style={{
+            position: 'absolute', left: 48, top: 0, zIndex: 200,
+            background: 'var(--bg-secondary)', border: '1px solid var(--chart-8)',
+            borderRadius: 'var(--radius-lg)', padding: '4px 8px',
+            display: 'flex', alignItems: 'center', gap: 4,
+          }}>
+            <input
+              autoFocus
+              value={tickerInput}
+              onChange={(e) => setTickerInput(e.target.value.toUpperCase())}
+              onKeyDown={(e) => { if (e.key === 'Enter') goToTicker(); if (e.key === 'Escape') setShowTickerInput(false); }}
+              onBlur={() => setTimeout(() => setShowTickerInput(false), 150)}
+              placeholder="AAPL"
+              style={{
+                background: 'transparent', border: 'none', outline: 'none',
+                color: 'var(--text-primary)', fontFamily: 'var(--font-mono)',
+                fontSize: 13, width: 70,
+              }}
+            />
+          </div>
+        )}
+      </div>
+
       {NAV_ITEMS.map((item) => {
         const isActive = location.pathname === item.path
           || (item.path !== '/' && location.pathname.startsWith(item.path.split('/').slice(0, 2).join('/')));
@@ -83,12 +139,13 @@ export function Sidebar() {
               height: 36,
               borderRadius: 'var(--radius-md)',
               border: 'none',
-              background: isActive ? 'var(--accent-glow)' : 'transparent',
+              background: isActive ? 'rgba(232, 121, 249, 0.08)' : 'transparent',
+              borderLeft: isActive ? '3px solid var(--chart-8)' : '3px solid transparent',
               cursor: 'pointer',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
-              transition: 'background 0.12s ease',
+              transition: 'background 0.12s ease, border-color 0.12s ease',
             }}
             onMouseEnter={(e) => {
               if (!isActive) e.currentTarget.style.background = 'var(--bg-hover)';
@@ -102,7 +159,7 @@ export function Sidebar() {
               height={18}
               viewBox="0 0 24 24"
               fill="none"
-              stroke={isActive ? 'var(--accent)' : 'var(--text-muted)'}
+              stroke={isActive ? 'var(--chart-8)' : 'var(--text-muted)'}
               strokeWidth={1.8}
               strokeLinecap="round"
               strokeLinejoin="round"

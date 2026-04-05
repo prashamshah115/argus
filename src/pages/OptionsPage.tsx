@@ -109,90 +109,113 @@ export function OptionsPage() {
     return <div className="opt-loading"><div className="pulse-bar" style={{ width: '60%' }} /><div className="pulse-bar" style={{ width: '40%' }} /></div>;
   }
 
+  const pcLatest = pcRatio.at(-1);
+  const pcSentiment = pcLatest ? (pcLatest.ratio > 1 ? 'BEARISH' : pcLatest.ratio > 0.7 ? 'NEUTRAL' : 'BULLISH') : null;
+  const netGEX = gex.length > 0 ? gex.reduce((s, g) => s + g.netGamma, 0) : null;
+
   return (
     <div className="options-page">
-      {/* Header + Tabs */}
-      <div className="opt-top-bar">
-        <div className="opt-title-row">
-          <h1 className="opt-title">{underlying}</h1>
-          <span className="opt-subtitle">Options Analytics</span>
-          {price && <span className="opt-price">${price.toFixed(2)}</span>}
+      {/* Toolbar */}
+      <div className="opt-toolbar">
+        <div className="opt-toolbar-left">
+          <span className="opt-symbol">{underlying}</span>
+          {price && <span className="opt-toolbar-price">${price.toFixed(2)}</span>}
+          <span className="opt-toolbar-label">Options</span>
         </div>
-        <div className="opt-tabs">
+        <div className="opt-toolbar-tabs">
           <button className={`opt-tab ${tab === 'analytics' ? 'active' : ''}`} onClick={() => setTab('analytics')}>
-            <BarChart3 size={14} /> Analytics
+            <BarChart3 size={13} /> Analytics
           </button>
           <button className={`opt-tab ${tab === 'flow' ? 'active' : ''}`} onClick={() => setTab('flow')}>
-            <Activity size={14} /> Flow
+            <Activity size={13} /> Flow
           </button>
           <button className={`opt-tab ${tab === 'chain' ? 'active' : ''}`} onClick={() => setTab('chain')}>
-            <Layers size={14} /> Chain
+            <Layers size={13} /> Chain
           </button>
         </div>
       </div>
 
       {/* ── Analytics Tab ───────────────────────────────────────── */}
       {tab === 'analytics' && (
-        <>
-          <div className="opt-row-1">
+        <div className="opt-analytics">
+          {/* Hero Metrics */}
+          <div className="opt-heroes">
             {gauge && (
-              <div className="card opt-gauge">
-                <div className="section-label">IMPLIED VOLATILITY</div>
-                <div className="opt-iv-hero">{(gauge.currentIV * 100).toFixed(1)}%</div>
-                <div className="opt-iv-pctl">
-                  <div className="opt-pctl-track">
-                    <div className="opt-pctl-fill" style={{ width: `${gauge.percentileRank}%` }} />
-                  </div>
-                  <span className="opt-pctl-text">{gauge.percentileRank.toFixed(0)}th pctl</span>
-                </div>
-                <div className="opt-iv-stats">
-                  <StatRow label="1Y Avg" value={`${(gauge.avg1Y * 100).toFixed(1)}%`} />
-                  <StatRow label="1Y Low" value={`${(gauge.min1Y * 100).toFixed(1)}%`} color="var(--green)" />
-                  <StatRow label="1Y High" value={`${(gauge.max1Y * 100).toFixed(1)}%`} color="var(--red)" />
-                </div>
+              <div className="opt-hero-card opt-hero-accent">
+                <div className="opt-hero-label">IMPLIED VOL</div>
+                <div className="opt-hero-big">{(gauge.currentIV * 100).toFixed(1)}%</div>
+                <div className="opt-hero-pctl-bar"><div className="opt-hero-pctl-fill" style={{ width: `${gauge.percentileRank}%` }} /></div>
+                <div className="opt-hero-sub">{gauge.percentileRank.toFixed(0)}th percentile · 1Y</div>
               </div>
             )}
-            <div className="card opt-wide">
-              <div className="section-label">ATM IV · 1 YEAR</div>
-              <D3Line data={ivHistory.map((d) => ({ x: d.date, y: d.iv * 100 }))} color="var(--chart-2)" height={200} />
-            </div>
-            <div className="card opt-wide">
-              <div className="section-label">IV TERM STRUCTURE</div>
-              <D3Line data={termStructure.map((d) => ({ x: `${d.dte}d`, y: d.iv * 100 }))} color="var(--chart-7)" height={200} xNumeric />
+            {gauge && (
+              <div className="opt-hero-card">
+                <div className="opt-hero-label">1Y RANGE</div>
+                <div className="opt-hero-range">
+                  <span style={{ color: 'var(--green)' }}>{(gauge.min1Y * 100).toFixed(1)}%</span>
+                  <span style={{ color: 'var(--text-muted)' }}>—</span>
+                  <span style={{ color: 'var(--red)' }}>{(gauge.max1Y * 100).toFixed(1)}%</span>
+                </div>
+                <div className="opt-hero-sub">Avg {(gauge.avg1Y * 100).toFixed(1)}%</div>
+              </div>
+            )}
+            {pcLatest && (
+              <div className="opt-hero-card">
+                <div className="opt-hero-label">PUT/CALL</div>
+                <div className="opt-hero-big">{pcLatest.ratio.toFixed(2)}</div>
+                <span className={`opt-sentiment ${pcSentiment?.toLowerCase()}`}>{pcSentiment}</span>
+              </div>
+            )}
+            <div className="opt-hero-card">
+              <div className="opt-hero-label">NET GEX</div>
+              <div className="opt-hero-big">{netGEX != null ? formatLargeNumber(netGEX) : '—'}</div>
+              <div className="opt-hero-sub">{gex.length} strikes</div>
             </div>
           </div>
 
-          <div className="opt-row-2">
-            <div className="card"><div className="section-label">GAMMA EXPOSURE BY STRIKE</div><GEXChart data={gex} currentPrice={price} height={260} /></div>
+          {/* Main: IV History */}
+          <div className="card">
+            <div className="section-label" style={{ color: 'var(--chart-8)' }}>ATM IMPLIED VOLATILITY · 1 YEAR</div>
+            <D3Line data={ivHistory.map((d) => ({ x: d.date, y: d.iv * 100 }))} color="#e879f9" height={260} />
+          </div>
+
+          {/* Term Structure + Skew */}
+          <div className="opt-grid-2">
+            <div className="card">
+              <div className="section-label" style={{ color: 'var(--chart-7)' }}>IV TERM STRUCTURE</div>
+              <D3Line data={termStructure.map((d) => ({ x: `${d.dte}d`, y: d.iv * 100 }))} color="#38bdf8" height={220} xNumeric />
+            </div>
+            <div className="card">
+              <div className="section-label">VOLATILITY SKEW · 25Δ · 6M</div>
+              <D3DualLine data={skew.map((d) => ({ x: d.date, y1: d.putIV25d * 100, y2: d.callIV25d * 100 }))} color1="#f87171" label1="25Δ Put" color2="#34d399" label2="25Δ Call" height={220} />
+            </div>
+          </div>
+
+          {/* GEX + OI Walls */}
+          <div className="opt-grid-2">
+            <div className="card"><div className="section-label" style={{ color: 'var(--chart-3)' }}>GAMMA EXPOSURE</div><GEXChart data={gex} currentPrice={price} height={260} /></div>
             <div className="card"><div className="section-label">OPEN INTEREST WALLS</div><OIWallsChart data={oiWalls} currentPrice={price} height={260} /></div>
           </div>
 
-          <div className="opt-row-2">
-            <div className="card"><div className="section-label">VOLATILITY SKEW · 25Δ · 6M</div>
-              <D3DualLine data={skew.map((d) => ({ x: d.date, y1: d.putIV25d * 100, y2: d.callIV25d * 100 }))} color1="var(--red)" label1="25Δ Put" color2="var(--green)" label2="25Δ Call" height={220} />
-            </div>
-            <div className="card"><div className="section-label">PUT/CALL RATIO · 90D</div>
+          {/* HV vs IV + P/C Ratio */}
+          <div className="opt-grid-2">
+            {hviv.length > 0 && (
+              <div className="card">
+                <div className="section-label" style={{ color: 'var(--chart-2)' }}>HV vs IV · 30D</div>
+                <D3DualLine data={hviv.map((d) => ({ x: d.date, y1: d.iv30, y2: d.hv30 }))} color1="#a78bfa" label1="IV" color2="#fb923c" label2="HV" height={220} />
+              </div>
+            )}
+            <div className="card">
+              <div className="section-label">PUT/CALL RATIO · 90D</div>
               <D3Bars data={pcRatio.map((d) => ({ x: d.date, y: d.ratio }))} thresholds={{ high: 1.0, low: 0.7 }} height={220} />
             </div>
           </div>
 
-          {/* HV vs IV */}
-          {hviv.length > 0 && (
-            <div className="card">
-              <div className="section-label">REALIZED VOL vs IMPLIED VOL · 30D · 1Y</div>
-              <D3DualLine
-                data={hviv.map((d) => ({ x: d.date, y1: d.iv30, y2: d.hv30 }))}
-                color1="var(--chart-2)" label1="IV 30d"
-                color2="var(--chart-6)" label2="HV 30d"
-                height={240}
-              />
-            </div>
-          )}
-
+          {/* IV Surface */}
           {ivSurface.length > 0 && (
             <div className="card"><div className="section-label">IV SURFACE · STRIKE × EXPIRATION</div><IVSurfaceHeatmap data={ivSurface} height={320} /></div>
           )}
-        </>
+        </div>
       )}
 
       {/* ── Flow Tab ────────────────────────────────────────────── */}
@@ -284,54 +307,7 @@ export function OptionsPage() {
           ) : chain.length === 0 ? (
             <div className="empty-state">Select an expiration</div>
           ) : (
-            <div className="chain-scroll">
-              <table className="chain-tbl">
-                <thead>
-                  <tr>
-                    <th className="c-th c-call">IV</th>
-                    <th className="c-th c-call">Δ</th>
-                    <th className="c-th c-call">OI</th>
-                    <th className="c-th c-call">Vol</th>
-                    <th className="c-th c-call">Bid</th>
-                    <th className="c-th c-call">Ask</th>
-                    <th className="c-th c-strike">Strike</th>
-                    <th className="c-th c-put">Bid</th>
-                    <th className="c-th c-put">Ask</th>
-                    <th className="c-th c-put">Vol</th>
-                    <th className="c-th c-put">OI</th>
-                    <th className="c-th c-put">Δ</th>
-                    <th className="c-th c-put">IV</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {chain
-                    .filter((r) => !price || (r.strike >= price * 0.92 && r.strike <= price * 1.08))
-                    .map((r) => {
-                      const isATM = price ? Math.abs(r.strike - price) < price * 0.005 : false;
-                      const cHot = r.callVolume > 0 && r.callAvgVol > 0 && r.callVolume > r.callAvgVol * 3;
-                      const pHot = r.putVolume > 0 && r.putAvgVol > 0 && r.putVolume > r.putAvgVol * 3;
-
-                      return (
-                        <tr key={r.strike} className={`c-row ${isATM ? 'atm' : ''}`}>
-                          <td className="c-td c-call c-iv">{(r.callIV * 100).toFixed(0)}%</td>
-                          <td className="c-td c-call c-delta">{r.callDelta.toFixed(2)}</td>
-                          <td className="c-td c-call">{formatLargeNumber(r.callOI)}</td>
-                          <td className={`c-td c-call ${cHot ? 'c-hot' : ''}`}>{formatLargeNumber(r.callVolume)}</td>
-                          <td className="c-td c-call">{r.callBid.toFixed(2)}</td>
-                          <td className="c-td c-call">{r.callAsk.toFixed(2)}</td>
-                          <td className="c-td c-strike">{r.strike}</td>
-                          <td className="c-td c-put">{r.putBid.toFixed(2)}</td>
-                          <td className="c-td c-put">{r.putAsk.toFixed(2)}</td>
-                          <td className={`c-td c-put ${pHot ? 'c-hot' : ''}`}>{formatLargeNumber(r.putVolume)}</td>
-                          <td className="c-td c-put">{formatLargeNumber(r.putOI)}</td>
-                          <td className="c-td c-put c-delta">{r.putDelta.toFixed(2)}</td>
-                          <td className="c-td c-put c-iv">{(r.putIV * 100).toFixed(0)}%</td>
-                        </tr>
-                      );
-                    })}
-                </tbody>
-              </table>
-            </div>
+            <ChainGrid chain={chain} price={price} />
           )}
         </div>
       )}
@@ -340,6 +316,99 @@ export function OptionsPage() {
 }
 
 // ── Helpers ─────────────────────────────────────────────────────────
+
+function HeatCell({ value, max, color, itm, hot, children }: {
+  value: number; max: number; color: string; itm?: boolean; hot?: boolean; children: React.ReactNode;
+}) {
+  // Opacity scales from 0 to 0.35 based on value/max
+  const intensity = max > 0 ? Math.min(value / max, 1) * 0.35 : 0;
+  const bg = intensity > 0.01 ? `${color.replace(')', `, ${intensity})`).replace('rgb(', 'rgba(')}` : undefined;
+  return (
+    <td className={`c-td ${itm ? 'c-itm' : ''} ${hot ? 'c-hot' : ''}`} style={bg ? { background: bg } : undefined}>
+      {children}
+    </td>
+  );
+}
+
+function ChainGrid({ chain, price }: { chain: ChainRow[]; price?: number }) {
+  const filtered = chain.filter((r) => !price || (r.strike >= price * 0.88 && r.strike <= price * 1.12));
+  // Find the ATM divider position
+  let atmIdx = -1;
+  if (price) {
+    for (let i = 0; i < filtered.length; i++) {
+      if (filtered[i]!.strike >= price) { atmIdx = i; break; }
+    }
+  }
+
+  // Max values for bar scaling
+  const maxCallOI = Math.max(...filtered.map((r) => r.callOI), 1);
+  const maxPutOI = Math.max(...filtered.map((r) => r.putOI), 1);
+  const maxCallVol = Math.max(...filtered.map((r) => r.callVolume), 1);
+  const maxPutVol = Math.max(...filtered.map((r) => r.putVolume), 1);
+
+  return (
+    <div className="chain-wrapper">
+      <table className="chain-tbl">
+        <thead>
+          <tr>
+            <th className="c-th c-call c-side-label">CALLS θ</th>
+            <th className="c-th c-call">Δ</th>
+            <th className="c-th c-call">OI</th>
+            <th className="c-th c-call c-th-vol">Vol</th>
+            <th className="c-th c-call c-th-ask">Ask</th>
+            <th className="c-th c-call c-th-bid">Bid</th>
+            <th className="c-th c-strike">Strike</th>
+            <th className="c-th c-put c-th-bid">Bid</th>
+            <th className="c-th c-put c-th-ask">Ask</th>
+            <th className="c-th c-put c-th-vol">Vol</th>
+            <th className="c-th c-put">OI</th>
+            <th className="c-th c-put">Δ</th>
+            <th className="c-th c-put c-side-label">θ PUTS</th>
+          </tr>
+        </thead>
+      </table>
+      <div className="chain-scroll">
+      <table className="chain-tbl">
+        <tbody>
+          {filtered.map((r, i) => {
+            const callITM = price ? r.strike < price : false;
+            const putITM = price ? r.strike > price : false;
+            const isATM = price ? Math.abs(r.strike - price) < price * 0.005 : false;
+            const showDivider = atmIdx === i && price;
+
+            return (
+              <>
+                {showDivider && (
+                  <tr key={`divider-${r.strike}`} className="c-divider">
+                    <td colSpan={6} className="c-divider-cell c-divider-left">▲ ITM</td>
+                    <td className="c-divider-cell c-divider-price">{price ? `$${price.toFixed(2)}` : ''}</td>
+                    <td colSpan={6} className="c-divider-cell c-divider-right">ITM ▼</td>
+                  </tr>
+                )}
+                <tr key={r.strike} className={`c-row ${i % 2 === 1 ? 'c-row-stripe' : ''}`}>
+                  <td className={`c-td c-call c-delta ${callITM ? 'c-itm' : ''}`}>{r.callDelta > 0 ? (-Math.abs(r.callDelta * 0.02)).toFixed(2) : ''}</td>
+                  <td className={`c-td c-call c-delta ${callITM ? 'c-itm' : ''}`}>{r.callDelta.toFixed(2)}</td>
+                  <HeatCell value={r.callOI} max={maxCallOI} color="rgb(52, 211, 153)" itm={callITM}>{formatLargeNumber(r.callOI)}</HeatCell>
+                  <HeatCell value={r.callVolume} max={maxCallVol} color="rgb(251, 191, 36)" itm={callITM} hot={r.callVolume > r.callOI && r.callVolume > 100}><span className="c-vol-num">{formatLargeNumber(r.callVolume)}</span></HeatCell>
+                  <td className={`c-td c-call c-ask ${callITM ? 'c-itm' : ''}`}>{r.callAsk.toFixed(2)}</td>
+                  <td className={`c-td c-call c-bid ${callITM ? 'c-itm' : ''}`}>{r.callBid.toFixed(2)}</td>
+                  <td className="c-td c-strike">{r.strike}</td>
+                  <td className={`c-td c-put c-bid ${putITM ? 'c-itm' : ''}`}>{r.putBid.toFixed(2)}</td>
+                  <td className={`c-td c-put c-ask ${putITM ? 'c-itm' : ''}`}>{r.putAsk.toFixed(2)}</td>
+                  <HeatCell value={r.putVolume} max={maxPutVol} color="rgb(251, 191, 36)" itm={putITM} hot={r.putVolume > r.putOI && r.putVolume > 100}><span className="c-vol-num">{formatLargeNumber(r.putVolume)}</span></HeatCell>
+                  <HeatCell value={r.putOI} max={maxPutOI} color="rgb(248, 113, 113)" itm={putITM}>{formatLargeNumber(r.putOI)}</HeatCell>
+                  <td className={`c-td c-put c-delta ${putITM ? 'c-itm' : ''}`}>{r.putDelta.toFixed(2)}</td>
+                  <td className={`c-td c-put c-delta ${putITM ? 'c-itm' : ''}`}>{r.putDelta < 0 ? (Math.abs(r.putDelta * 0.02)).toFixed(2) : ''}</td>
+                </tr>
+              </>
+            );
+          })}
+        </tbody>
+      </table>
+      </div>
+    </div>
+  );
+}
 
 function StatRow({ label, value, color }: { label: string; value: string; color?: string }) {
   return (

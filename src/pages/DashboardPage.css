@@ -26,119 +26,104 @@
   100% { background-position: -200% 0; }
 }
 
-/* ── Row 1: Indices + Yields ──────────────────────────────────────── */
-.dashboard-top {
+/* ── Market Pulse Strip ────────────────────────────────────────────── */
+.pulse-strip {
   display: flex;
-  gap: 12px;
-  align-items: stretch;
-}
-
-.dashboard-indices {
-  display: flex;
-  gap: 8px;
-  flex: 1;
-}
-
-.index-card {
-  flex: 1;
+  align-items: center;
+  justify-content: space-between;
   background: var(--bg-secondary);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-xl);
-  padding: 14px 16px;
-  cursor: pointer;
-  text-align: left;
-  transition: border-color 0.15s ease, background 0.15s ease;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
+  padding: 10px 16px;
+  gap: 8px;
 }
 
-.index-card:hover {
-  border-color: var(--border);
+.pulse-indices {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.pulse-index {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  padding: 4px 10px;
+  border-radius: var(--radius-lg);
+  transition: background 0.12s ease;
+}
+
+.pulse-index:hover {
   background: var(--bg-tertiary);
 }
 
-.index-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
+.pulse-ticker {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-primary);
+  letter-spacing: 0.03em;
 }
 
-.index-ticker {
+.pulse-price {
+  font-family: var(--font-mono);
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.pulse-badge {
   font-family: var(--font-mono);
   font-size: 11px;
   font-weight: 600;
-  color: var(--text-primary);
-  letter-spacing: 0.04em;
-}
-
-.index-badge {
-  font-family: var(--font-mono);
-  font-size: 10px;
-  font-weight: 600;
-  padding: 2px 6px;
+  padding: 2px 7px;
   border-radius: var(--radius-sm);
 }
 
-.index-badge.up {
+.pulse-badge.up {
   color: var(--green);
   background: var(--green-dim);
 }
 
-.index-badge.down {
+.pulse-badge.down {
   color: var(--red);
   background: var(--red-dim);
 }
 
-.index-price {
-  font-family: var(--font-mono);
-  font-size: 20px;
-  font-weight: 500;
-  color: var(--text-primary);
+.pulse-right {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding-left: 16px;
+  border-left: 1px solid var(--border-subtle);
 }
 
-/* ── Yields ───────────────────────────────────────────────────────── */
-.yields-card {
-  background: var(--bg-secondary);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-xl);
-  padding: 14px 16px;
-  min-width: 240px;
-}
-
-.yields-grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
+.pulse-stat {
+  display: flex;
+  align-items: baseline;
   gap: 6px;
-  margin-top: 8px;
 }
 
-.yield-cell {
-  padding: 6px 10px;
-  border-radius: var(--radius-md);
-  background: var(--bg-tertiary);
-}
-
-.yield-cell.highlight {
-  background: var(--chart-1-dim);
-  border: 1px solid rgba(91, 140, 255, 0.2);
-}
-
-.yield-label {
-  font-size: 9px;
+.pulse-stat-label {
+  font-size: 11px;
   font-weight: 600;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--text-muted);
-  margin-bottom: 1px;
 }
 
-.yield-value {
+.pulse-stat-value {
   font-family: var(--font-mono);
   font-size: 14px;
-  font-weight: 500;
-  color: var(--text-primary);
+  font-weight: 600;
 }
+
+.pulse-stat-value.up { color: var(--green); }
+.pulse-stat-value.down { color: var(--red); }
+.pulse-stat-value.iv { color: var(--chart-8); }
 
 /* ── Cards ────────────────────────────────────────────────────────── */
 .card {
@@ -149,7 +134,7 @@
 }
 
 .section-label {
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 600;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -186,7 +171,7 @@
 }
 
 .sector-name {
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 600;
   letter-spacing: 0.03em;
   color: var(--text-secondary);
@@ -195,7 +180,7 @@
 
 .sector-return {
   font-family: var(--font-mono);
-  font-size: 20px;
+  font-size: 22px;
   font-weight: 600;
 }
 
@@ -204,7 +189,7 @@
 
 .sector-count {
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: 11px;
   color: var(--text-muted);
   margin-top: 2px;
 }
@@ -216,6 +201,35 @@
 /* ── Treemap ──────────────────────────────────────────────────────── */
 .treemap-card {
   padding: 16px;
+}
+
+.heat-legend {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.heat-legend-label {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--text-muted);
+}
+
+.heat-legend-bar {
+  width: 200px;
+  height: 6px;
+  border-radius: 3px;
+  background: linear-gradient(90deg,
+    var(--heat-neg-strong),
+    var(--heat-neg),
+    var(--heat-neg-light),
+    var(--heat-neutral),
+    var(--heat-pos-light),
+    var(--heat-pos),
+    var(--heat-pos-strong)
+  );
 }
 
 /* ── Movers ───────────────────────────────────────────────────────── */
@@ -259,7 +273,7 @@
 
 .mover-rank {
   font-family: var(--font-mono);
-  font-size: 9px;
+  font-size: 11px;
   font-weight: 500;
   color: var(--text-muted);
   text-align: center;
@@ -267,13 +281,13 @@
 
 .mover-ticker {
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 700;
   color: var(--text-primary);
 }
 
 .mover-name {
-  font-size: 11px;
+  font-size: 13px;
   color: var(--text-muted);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -282,14 +296,14 @@
 
 .mover-price {
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: 13px;
   color: var(--text-secondary);
   text-align: right;
 }
 
 .mover-change {
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 600;
   text-align: right;
   min-width: 58px;
@@ -300,33 +314,155 @@
 
 .mover-vol {
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 600;
   color: var(--chart-7);
   text-align: right;
   min-width: 58px;
 }
 
-/* ── Watchlist ────────────────────────────────────────────────────── */
+/* ── Watchlist (Editable) ─────────────────────────────────────────── */
+.watchlist-card {
+  padding: 16px;
+}
+
+.watchlist-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+
+.watch-add-wrap {
+  position: relative;
+}
+
+.watch-add-input-wrap {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  background: var(--bg-tertiary);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  padding: 4px 10px;
+}
+
+.watch-add-input {
+  background: transparent;
+  border: none;
+  outline: none;
+  color: var(--text-primary);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  width: 80px;
+}
+
+.watch-add-input::placeholder {
+  color: var(--text-muted);
+  font-family: var(--font-body);
+}
+
+.watch-add-dropdown {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  min-width: 220px;
+  background: var(--bg-secondary);
+  border: 1px solid var(--chart-8);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  z-index: 100;
+  box-shadow: 0 0 0 1px rgba(232, 121, 249, 0.1);
+}
+
+.watch-add-result {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 8px 12px;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  text-align: left;
+  transition: background 0.08s ease;
+}
+
+.watch-add-result:hover {
+  background: var(--bg-tertiary);
+}
+
+.watch-add-r-ticker {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-primary);
+  min-width: 50px;
+}
+
+.watch-add-r-name {
+  font-size: 12px;
+  color: var(--text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .watchlist-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
-  gap: 6px;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 8px;
 }
 
 .watch-card {
+  position: relative;
   background: var(--bg-tertiary);
   border: 1px solid transparent;
   border-radius: var(--radius-lg);
-  padding: 10px 12px;
-  cursor: pointer;
-  text-align: left;
   transition: border-color 0.12s ease, background 0.12s ease;
 }
 
 .watch-card:hover {
   border-color: var(--border);
   background: var(--bg-hover);
+}
+
+.watch-card-body {
+  display: flex;
+  flex-direction: column;
+  padding: 12px 14px;
+  background: none;
+  border: none;
+  cursor: pointer;
+  text-align: left;
+  width: 100%;
+}
+
+.watch-remove {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 18px;
+  height: 18px;
+  border-radius: var(--radius-sm);
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+  transition: opacity 0.12s ease, color 0.12s ease;
+}
+
+.watch-card:hover .watch-remove {
+  opacity: 1;
+}
+
+.watch-remove:hover {
+  color: var(--red);
+  background: var(--red-dim);
 }
 
 .watch-top {
@@ -338,14 +474,14 @@
 
 .watch-ticker {
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
   color: var(--text-primary);
 }
 
 .watch-price {
   font-family: var(--font-mono);
-  font-size: 16px;
+  font-size: 18px;
   font-weight: 500;
   color: var(--text-primary);
   margin-bottom: 3px;
@@ -353,9 +489,9 @@
 
 .watch-badge {
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 600;
-  padding: 1px 6px;
+  padding: 2px 7px;
   border-radius: var(--radius-xs);
 }
 
@@ -386,7 +522,7 @@
   font-family: var(--font-mono);
   font-size: 36px;
   font-weight: 600;
-  color: var(--chart-2);
+  color: var(--chart-8);
   line-height: 1;
 }
 
@@ -398,9 +534,9 @@
 
 .iv-pctl-bar {
   position: relative;
-  height: 6px;
+  height: 12px;
   background: var(--bg-tertiary);
-  border-radius: 3px;
+  border-radius: 6px;
   overflow: visible;
 }
 
@@ -423,7 +559,7 @@
 
 .iv-pctl-label {
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: 11px;
   color: var(--text-muted);
 }
 
@@ -434,7 +570,7 @@
 }
 
 .iv-range-label {
-  font-size: 9px;
+  font-size: 11px;
   font-weight: 600;
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -443,7 +579,7 @@
 
 .iv-range-values {
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: 12px;
   color: var(--text-secondary);
 }
 
@@ -461,13 +597,13 @@
 
 .pcr-value {
   font-family: var(--font-mono);
-  font-size: 28px;
+  font-size: 30px;
   font-weight: 600;
   color: var(--text-primary);
 }
 
 .pcr-sentiment {
-  font-size: 9px;
+  font-size: 10px;
   font-weight: 700;
   letter-spacing: 0.08em;
   padding: 2px 8px;

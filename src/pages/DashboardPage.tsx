@@ -1,6 +1,7 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import './DashboardPage.css';
 import { useNavigate } from 'react-router-dom';
+import { Plus, X } from 'lucide-react';
 import {
   getLatestPrices,
   getTreasuryYields,
@@ -13,9 +14,9 @@ import {
   getIVGauge,
   getPutCallRatio,
   getGEX,
-  getLatestPrices as getLatestPricesSDK,
+  searchTickers,
 } from '../lib/sdk';
-import type { LatestPrice, TreasuryYield } from '@dataplat/sdk';
+import type { LatestPrice, TreasuryYield, UniverseEntry } from '@dataplat/sdk';
 import type { Mover, SectorPerformance, MiniBar, TreemapTicker, MomentumBar, IVGauge, PutCallRatioPoint, GEXPoint } from '@dataplat/sdk';
 import { formatCurrency, formatPercent, formatVolume } from '@dataplat/sdk';
 import { Sparkline } from '../components/charts/Sparkline';
@@ -24,7 +25,20 @@ import { MomentumChart } from '../components/charts/MomentumChart';
 import { GEXChart } from '../components/charts/GEXChart';
 
 const INDICES = ['SPY', 'QQQ', 'DIA', 'IWM'];
-const WATCHLIST = ['AAPL', 'MSFT', 'NVDA', 'GOOGL', 'AMZN', 'META', 'TSLA', 'JPM', 'V', 'UNH', 'MA', 'HD'];
+const DEFAULT_WATCHLIST = ['AAPL', 'MSFT', 'NVDA', 'GOOGL', 'AMZN', 'META'];
+const WATCHLIST_KEY = 'argus:watchlist';
+
+function loadWatchlist(): string[] {
+  try {
+    const stored = localStorage.getItem(WATCHLIST_KEY);
+    if (stored) return JSON.parse(stored);
+  } catch { /* ignore */ }
+  return DEFAULT_WATCHLIST;
+}
+
+function saveWatchlist(tickers: string[]) {
+  localStorage.setItem(WATCHLIST_KEY, JSON.stringify(tickers));
+}
 
 const SECTOR_COLORS: Record<string, { color: string; dim: string }> = {
   'Tech & Electronics': { color: 'var(--sector-tech)', dim: 'var(--chart-1-dim)' },
@@ -49,17 +63,62 @@ export function DashboardPage() {
   const [sectors, setSectors] = useState<SectorPerformance[]>([]);
   const [treemapData, setTreemapData] = useState<TreemapTicker[]>([]);
   const [momentum, setMomentum] = useState<MomentumBar[]>([]);
-  const [watchPrices, setWatchPrices] = useState<LatestPrice[]>([]);
-  const [watchSparklines, setWatchSparklines] = useState<Record<string, MiniBar[]>>({});
   const [ivGauge, setIVGauge] = useState<IVGauge | null>(null);
   const [pcRatio, setPCRatio] = useState<PutCallRatioPoint[]>([]);
   const [gex, setGEX] = useState<GEXPoint[]>([]);
   const [spyPrice, setSpyPrice] = useState<number | undefined>();
   const [loading, setLoading] = useState(true);
 
+  // Editable watchlist
+  const [watchlist, setWatchlist] = useState<string[]>(loadWatchlist);
+  const [watchPrices, setWatchPrices] = useState<LatestPrice[]>([]);
+  const [watchSparklines, setWatchSparklines] = useState<Record<string, MiniBar[]>>({});
+  const [watchAddInput, setWatchAddInput] = useState('');
+  const [watchSuggestions, setWatchSuggestions] = useState<UniverseEntry[]>([]);
+  const [showWatchDropdown, setShowWatchDropdown] = useState(false);
+
+  // Watchlist search
+  useEffect(() => {
+    if (watchAddInput.length < 1) { setWatchSuggestions([]); return; }
+    const timeout = setTimeout(() => {
+      searchTickers(watchAddInput, 6).then((r) => {
+        setWatchSuggestions(r.filter((s) => !watchlist.includes(s.ticker)));
+        setShowWatchDropdown(true);
+      });
+    }, 150);
+    return () => clearTimeout(timeout);
+  }, [watchAddInput, watchlist]);
+
+  const addToWatchlist = useCallback((ticker: string) => {
+    const upper = ticker.toUpperCase();
+    if (!watchlist.includes(upper) && watchlist.length < 16) {
+      const next = [...watchlist, upper];
+      setWatchlist(next);
+      saveWatchlist(next);
+      // Fetch data for new ticker
+      Promise.all([
+        getLatestPrices([upper]),
+        getSparklines([upper], 30),
+      ]).then(([prices, sparks]) => {
+        setWatchPrices((prev) => [...prev, ...prices]);
+        setWatchSparklines((prev) => ({ ...prev, ...sparks }));
+      });
+    }
+    setWatchAddInput('');
+    setShowWatchDropdown(false);
+  }, [watchlist]);
+
+  const removeFromWatchlist = useCallback((ticker: string) => {
+    const next = watchlist.filter((t) => t !== ticker);
+    setWatchlist(next);
+    saveWatchlist(next);
+    setWatchPrices((prev) => prev.filter((p) => p.ticker !== ticker));
+  }, [watchlist]);
+
   useEffect(() => {
     async function load() {
       try {
+        const currentWatchlist = loadWatchlist();
         const [
           idxPrices, idxSparks, yieldData,
           g, l, act, sec, treemap, mom,
@@ -75,8 +134,8 @@ export function DashboardPage() {
           getSectorPerformance(7),
           getTreemapData(),
           getMomentumVelocity('SPY', 26),
-          getLatestPrices(WATCHLIST),
-          getSparklines(WATCHLIST, 30),
+          getLatestPrices(currentWatchlist),
+          getSparklines(currentWatchlist, 30),
           getIVGauge('SPY'),
           getPutCallRatio('SPY', 60),
           getGEX('SPY'),
@@ -117,42 +176,59 @@ export function DashboardPage() {
     );
   }
 
+  const yieldSpread = yields && yields.yield10Year != null && yields.yield2Year != null
+    ? yields.yield10Year - yields.yield2Year : null;
+
   return (
     <div className="dashboard">
-      {/* ── Row 1: Indices + Yields ──────────────────────────────── */}
-      <div className="dashboard-top">
-        <div className="dashboard-indices">
+      {/* ── Market Pulse Strip ──────────────────────────────────── */}
+      <div className="pulse-strip">
+        <div className="pulse-indices">
           {indexPrices.map((idx) => (
-            <button key={idx.ticker} className="index-card" onClick={() => navigate(`/ticker/${idx.ticker}`)}>
-              <div className="index-header">
-                <span className="index-ticker">{idx.ticker}</span>
-                <span className={`index-badge ${idx.changePct >= 0 ? 'up' : 'down'}`}>
-                  {idx.changePct >= 0 ? '▲' : '▼'} {formatPercent(idx.changePct)}
-                </span>
-              </div>
-              <div className="index-price">{formatCurrency(idx.close)}</div>
-              <Sparkline data={indexSparklines[idx.ticker] ?? []} width={130} height={32} />
+            <button key={idx.ticker} className="pulse-index" onClick={() => navigate(`/ticker/${idx.ticker}`)}>
+              <span className="pulse-ticker">{idx.ticker}</span>
+              <span className="pulse-price">{formatCurrency(idx.close)}</span>
+              <span className={`pulse-badge ${idx.changePct >= 0 ? 'up' : 'down'}`}>
+                {idx.changePct >= 0 ? '▲' : '▼'} {formatPercent(idx.changePct)}
+              </span>
+              <Sparkline data={indexSparklines[idx.ticker] ?? []} width={48} height={18} />
             </button>
           ))}
         </div>
-        {yields && (
-          <div className="yields-card">
-            <div className="section-label">YIELDS</div>
-            <div className="yields-grid">
-              <YieldCell label="2Y" value={yields.yield2Year} />
-              <YieldCell label="10Y" value={yields.yield10Year} />
-              <YieldCell label="30Y" value={yields.yield30Year} />
-              <YieldCell
-                label="2s10s"
-                value={yields.yield10Year != null && yields.yield2Year != null ? yields.yield10Year - yields.yield2Year : null}
-                highlight
-              />
+        <div className="pulse-right">
+          {yieldSpread != null && (
+            <div className="pulse-stat">
+              <span className="pulse-stat-label">2s10s</span>
+              <span className={`pulse-stat-value ${yieldSpread >= 0 ? 'up' : 'down'}`}>
+                {yieldSpread >= 0 ? '+' : ''}{yieldSpread.toFixed(2)}%
+              </span>
             </div>
-          </div>
-        )}
+          )}
+          {ivGauge && (
+            <div className="pulse-stat">
+              <span className="pulse-stat-label">IV Rank</span>
+              <span className="pulse-stat-value iv">{ivGauge.percentileRank.toFixed(0)}th</span>
+            </div>
+          )}
+        </div>
       </div>
 
-      {/* ── Row 2: Sector Performance + Momentum ─────────────────── */}
+      {/* ── Market Treemap ────────────────────────────────────── */}
+      <div className="card treemap-card">
+        <div className="section-label">MARKET MAP · S&P 500 · DAILY CHANGE</div>
+        <TreemapHeatmap
+          data={treemapData}
+          height={420}
+          onTickerClick={(t) => navigate(`/ticker/${t}`)}
+        />
+        <div className="heat-legend">
+          <span className="heat-legend-label">−5%</span>
+          <div className="heat-legend-bar" />
+          <span className="heat-legend-label">+5%</span>
+        </div>
+      </div>
+
+      {/* ── Sector Performance + Momentum ───────────────────── */}
       <div className="row-2">
         <div className="card sector-card">
           <div className="section-label">SECTOR PERFORMANCE · 1W</div>
@@ -177,9 +253,8 @@ export function DashboardPage() {
         </div>
       </div>
 
-      {/* ── Row 3: Derivatives (SPY Options) ─────────────────────── */}
+      {/* ── Derivatives Strip ─────────────────────────────────── */}
       <div className="deriv-row">
-        {/* IV Gauge */}
         {ivGauge && (
           <div className="card deriv-gauge">
             <div className="section-label">SPY IMPLIED VOLATILITY</div>
@@ -198,7 +273,6 @@ export function DashboardPage() {
           </div>
         )}
 
-        {/* Put/Call Ratio */}
         {pcRatio.length > 0 && (
           <div className="card deriv-pcr">
             <div className="section-label">PUT/CALL RATIO · SPY · 60D</div>
@@ -225,7 +299,6 @@ export function DashboardPage() {
           </div>
         )}
 
-        {/* GEX */}
         {gex.length > 0 && (
           <div className="card deriv-gex">
             <div className="section-label">GAMMA EXPOSURE · SPY</div>
@@ -234,39 +307,65 @@ export function DashboardPage() {
         )}
       </div>
 
-      {/* ── Row 4: Market Treemap ────────────────────────────────── */}
-      <div className="card treemap-card">
-        <div className="section-label">MARKET MAP · S&P 500 · DAILY CHANGE</div>
-        <TreemapHeatmap
-          data={treemapData}
-          height={380}
-          onTickerClick={(t) => navigate(`/ticker/${t}`)}
-        />
-      </div>
-
-      {/* ── Row 4: Movers ────────────────────────────────────────── */}
+      {/* ── Movers ────────────────────────────────────────────── */}
       <div className="movers-row">
         <MoversCard title="TOP GAINERS" accent="up" movers={gainers} onTickerClick={(t) => navigate(`/ticker/${t}`)} />
         <MoversCard title="TOP LOSERS" accent="down" movers={losers} onTickerClick={(t) => navigate(`/ticker/${t}`)} />
         <MoversCard title="MOST ACTIVE" accent="blue" movers={active} showVolume onTickerClick={(t) => navigate(`/ticker/${t}`)} />
       </div>
 
-      {/* ── Row 5: Watchlist ──────────────────────────────────────── */}
-      <div className="card">
-        <div className="section-label">WATCHLIST</div>
-        <div className="watchlist-grid">
-          {watchPrices.map((p) => (
-            <button key={p.ticker} className="watch-card" onClick={() => navigate(`/ticker/${p.ticker}`)}>
-              <div className="watch-top">
-                <span className="watch-ticker">{p.ticker}</span>
-                <Sparkline data={watchSparklines[p.ticker] ?? []} width={64} height={24} />
+      {/* ── Watchlist (Editable) ───────────────────────────────── */}
+      <div className="card watchlist-card">
+        <div className="watchlist-header">
+          <div className="section-label" style={{ marginBottom: 0 }}>WATCHLIST</div>
+          <div className="watch-add-wrap">
+            <div className="watch-add-input-wrap">
+              <Plus size={12} style={{ color: 'var(--text-muted)', flexShrink: 0 }} />
+              <input
+                className="watch-add-input"
+                placeholder="Add ticker"
+                value={watchAddInput}
+                onChange={(e) => setWatchAddInput(e.target.value.toUpperCase())}
+                onKeyDown={(e) => { if (e.key === 'Enter' && watchAddInput.trim()) addToWatchlist(watchAddInput.trim()); }}
+                onFocus={() => { if (watchSuggestions.length > 0) setShowWatchDropdown(true); }}
+                onBlur={() => setTimeout(() => setShowWatchDropdown(false), 150)}
+              />
+            </div>
+            {showWatchDropdown && watchSuggestions.length > 0 && (
+              <div className="watch-add-dropdown">
+                {watchSuggestions.map((s) => (
+                  <button key={s.ticker} className="watch-add-result" onMouseDown={() => addToWatchlist(s.ticker)}>
+                    <span className="watch-add-r-ticker">{s.ticker}</span>
+                    <span className="watch-add-r-name">{s.name.slice(0, 25)}</span>
+                  </button>
+                ))}
               </div>
-              <div className="watch-price">{formatCurrency(p.close)}</div>
-              <span className={`watch-badge ${p.changePct >= 0 ? 'up' : 'down'}`}>
-                {p.changePct >= 0 ? '▲' : '▼'} {formatPercent(p.changePct)}
-              </span>
-            </button>
-          ))}
+            )}
+          </div>
+        </div>
+        <div className="watchlist-grid">
+          {watchlist.map((ticker) => {
+            const p = watchPrices.find((wp) => wp.ticker === ticker);
+            return (
+              <div key={ticker} className="watch-card">
+                <button className="watch-card-body" onClick={() => navigate(`/ticker/${ticker}`)}>
+                  <div className="watch-top">
+                    <span className="watch-ticker">{ticker}</span>
+                    <Sparkline data={watchSparklines[ticker] ?? []} width={64} height={24} />
+                  </div>
+                  <div className="watch-price">{p ? formatCurrency(p.close) : '—'}</div>
+                  {p && (
+                    <span className={`watch-badge ${p.changePct >= 0 ? 'up' : 'down'}`}>
+                      {p.changePct >= 0 ? '▲' : '▼'} {formatPercent(p.changePct)}
+                    </span>
+                  )}
+                </button>
+                <button className="watch-remove" onClick={() => removeFromWatchlist(ticker)} title="Remove">
+                  <X size={10} />
+                </button>
+              </div>
+            );
+          })}
         </div>
       </div>
     </div>
@@ -274,15 +373,6 @@ export function DashboardPage() {
 }
 
 // ── Sub-components ─────────────────────────────────────────────────
-
-function YieldCell({ label, value, highlight }: { label: string; value: number | null; highlight?: boolean }) {
-  return (
-    <div className={`yield-cell ${highlight ? 'highlight' : ''}`}>
-      <div className="yield-label">{label}</div>
-      <div className="yield-value">{value != null ? `${value.toFixed(2)}%` : '—'}</div>
-    </div>
-  );
-}
 
 function MoversCard({
   title, accent, movers, showVolume, onTickerClick,
@@ -301,7 +391,7 @@ function MoversCard({
           <button key={`${m.ticker}-${i}`} className="mover-row" onClick={() => onTickerClick(m.ticker)}>
             <span className="mover-rank">{i + 1}</span>
             <span className="mover-ticker">{m.ticker}</span>
-            <span className="mover-name">{m.name?.slice(0, 20) ?? ''}</span>
+            <span className="mover-name">{m.name?.slice(0, 18) ?? ''}</span>
             <span className="mover-price">{formatCurrency(m.close)}</span>
             {showVolume ? (
               <span className="mover-vol">{formatVolume(m.volume)}</span>

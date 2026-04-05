@@ -63,9 +63,9 @@ export function MacroPage() {
           <MultiLineChart
             data={yields}
             series={[
-              { key: 'yield2Year', label: '2Y', color: 'var(--chart-3)' },
-              { key: 'yield10Year', label: '10Y', color: 'var(--chart-1)' },
-              { key: 'yield30Year', label: '30Y', color: 'var(--chart-2)' },
+              { key: 'yield2Year', label: '2Y', color: 'var(--chart-2)' },
+              { key: 'yield10Year', label: '10Y', color: 'var(--chart-8)' },
+              { key: 'yield30Year', label: '30Y', color: 'var(--chart-1)' },
             ]}
             xKey="date"
             height={240}
@@ -79,46 +79,59 @@ export function MacroPage() {
         <SpreadChart data={yields} height={180} />
       </div>
 
-      {/* Row 3: Inflation + Labor */}
-      <div className="macro-row-2">
+      {/* Row 3: Small Multiples Grid */}
+      <div className="macro-small-multiples">
         <div className="card">
-          <div className="section-label">INFLATION · CPI · 2000–PRESENT</div>
-          <MultiLineChart
-            data={inflation}
-            series={[
-              { key: 'cpi', label: 'CPI', color: 'var(--chart-5)' },
-            ]}
-            xKey="date"
-            height={240}
-          />
+          <div className="section-label">CPI (INFLATION)</div>
+          <MacroMetricHeader data={inflation} valueKey="cpi" suffix="%" />
+          <MultiLineChart data={inflation} series={[{ key: 'cpi', label: 'CPI', color: 'var(--chart-5)' }]} xKey="date" height={140} />
         </div>
         <div className="card">
-          <div className="section-label">UNEMPLOYMENT RATE · 2000–PRESENT</div>
-          <MultiLineChart
-            data={labor}
-            series={[
-              { key: 'unemploymentRate', label: 'Unemployment %', color: 'var(--chart-5)' },
-            ]}
-            xKey="date"
-            height={240}
-          />
+          <div className="section-label">UNEMPLOYMENT RATE</div>
+          <MacroMetricHeader data={labor} valueKey="unemploymentRate" suffix="%" />
+          <MultiLineChart data={labor} series={[{ key: 'unemploymentRate', label: 'Unemp', color: 'var(--chart-2)' }]} xKey="date" height={140} />
+        </div>
+        <div className="card">
+          <div className="section-label">INFLATION EXPECTATIONS · 5Y</div>
+          <MacroMetricHeader data={inflExp} valueKey="model5Year" suffix="%" />
+          <MultiLineChart data={inflExp} series={[{ key: 'model5Year', label: '5Y', color: 'var(--chart-6)' }]} xKey="date" height={140} />
+        </div>
+        <div className="card">
+          <div className="section-label">INFLATION EXPECTATIONS · 1Y</div>
+          <MacroMetricHeader data={inflExp} valueKey="model1Year" suffix="%" />
+          <MultiLineChart data={inflExp} series={[{ key: 'model1Year', label: '1Y', color: 'var(--chart-8)' }]} xKey="date" height={140} />
+        </div>
+        <div className="card">
+          <div className="section-label">INFLATION EXPECTATIONS · 10Y</div>
+          <MacroMetricHeader data={inflExp} valueKey="model10Year" suffix="%" />
+          <MultiLineChart data={inflExp} series={[{ key: 'model10Year', label: '10Y', color: 'var(--chart-7)' }]} xKey="date" height={140} />
         </div>
       </div>
+    </div>
+  );
+}
 
-      {/* Row 4: Inflation Expectations */}
-      <div className="card">
-        <div className="section-label">INFLATION EXPECTATIONS · MODEL-BASED</div>
-        <MultiLineChart
-          data={inflExp}
-          series={[
-            { key: 'model1Year', label: '1Y Model', color: 'var(--chart-6)' },
-            { key: 'model5Year', label: '5Y Model', color: 'var(--chart-1)' },
-            { key: 'model10Year', label: '10Y Model', color: 'var(--chart-7)' },
-          ]}
-          xKey="date"
-          height={220}
-        />
-      </div>
+// ── Macro Metric Header (latest value + trend arrow) ───────────────
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function MacroMetricHeader({ data, valueKey, suffix }: {
+  data: any[];
+  valueKey: string;
+  suffix?: string;
+}) {
+  const latest = data.at(-1)?.[valueKey] as number | undefined;
+  const prev = data.at(-2)?.[valueKey] as number | undefined;
+  const up = latest != null && prev != null ? latest > prev : undefined;
+  return (
+    <div className="macro-metric-header">
+      <span className="macro-metric-value">
+        {latest != null ? `${latest.toFixed(2)}${suffix ?? ''}` : '—'}
+      </span>
+      {up !== undefined && (
+        <span className={`macro-metric-dir ${up ? 'up' : 'down'}`}>
+          {up ? '▲' : '▼'}
+        </span>
+      )}
     </div>
   );
 }
