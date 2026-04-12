@@ -27,6 +27,8 @@ import type {
   OptionChainParams,
   OptionSurfaceParams,
   IVSurfacePoint,
+  FlowSurfaceParams,
+  FlowSurfaceResult,
   GreeksSnapshot,
   OIProfilePoint,
   VolumeProfilePoint,
@@ -144,6 +146,10 @@ export async function getExpirations(
 
 export async function getIVSurface(params: OptionSurfaceParams): Promise<IVSurfacePoint[]> {
   return invoke('argus:options:ivsurface', params);
+}
+
+export async function getFlowSurface(params: FlowSurfaceParams): Promise<FlowSurfaceResult> {
+  return invoke('argus:options:flowsurface', params);
 }
 
 export async function getIVSkew(params: OptionChainParams): Promise<IVSurfacePoint[]> {

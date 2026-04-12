@@ -22,6 +22,7 @@ import {
   getOptionChain,
   getExpirations,
   getIVSurface,
+  getFlowSurface,
   getIVSkew,
   getGreeksSnapshot,
   getIVHistory,
@@ -178,6 +179,10 @@ export function registerIpcHandlers(ipcMain: IpcMain, client: DataPlatClient): v
 
   ipcMain.handle('argus:options:volume', async (_e, params) => {
     return getVolumeProfile(client, params);
+  });
+
+  ipcMain.handle('argus:options:flowsurface', async (_e, params) => {
+    return getFlowSurface(client, params);
   });
 
   // ── Market ─────────────────────────────────────────────

@@ -299,6 +299,69 @@ font-size: 13–13.5px;
 /* Last row: no bottom border */
 ```
 
+#### Table Virtualization
+
+For large tables (100+ rows), use `@tanstack/react-virtual` to render only visible rows. **Critical:** HTML `<table>` elements don't support absolute positioning on `<tr>` — use the **padding-row pattern** instead.
+
+```typescript
+import { useVirtualizer } from '@tanstack/react-virtual';
+
+const parentRef = useRef<HTMLDivElement>(null);
+const rowVirtualizer = useVirtualizer({
+  count: rows.length,
+  getScrollElement: () => parentRef.current,
+  estimateSize: () => 36,  // Measure from actual Tailwind classes (py + content height)
+  overscan: 8,              // Render 8 extra rows above/below viewport
+});
+
+const virtualItems = rowVirtualizer.getVirtualItems();
+const paddingTop = virtualItems.length > 0 ? virtualItems[0]!.start : 0;
+const paddingBottom = virtualItems.length > 0
+  ? rowVirtualizer.getTotalSize() - virtualItems[virtualItems.length - 1]!.end
+  : 0;
+
+return (
+  <div ref={parentRef} className="overflow-y-auto max-h-[560px]">
+    <table>
+      <thead className="sticky top-0 z-10 bg-surface-secondary">
+        <tr>{/* column headers */}</tr>
+      </thead>
+      <tbody>
+        {/* Top padding spacer */}
+        {paddingTop > 0 && (
+          <tr>
+            <td colSpan={columnCount} style={{ height: `${paddingTop}px`, padding: 0, border: 'none' }} />
+          </tr>
+        )}
+        
+        {/* Render only visible rows */}
+        {virtualItems.map((virtualRow) => {
+          const row = rows[virtualRow.index]!;
+          return <tr key={row.id}>{/* cells */}</tr>;
+        })}
+        
+        {/* Bottom padding spacer */}
+        {paddingBottom > 0 && (
+          <tr>
+            <td colSpan={columnCount} style={{ height: `${paddingBottom}px`, padding: 0, border: 'none' }} />
+          </tr>
+        )}
+      </tbody>
+    </table>
+  </div>
+);
+```
+
+**Why padding rows?**
+- Absolute positioning breaks native table layout (columns misalign)
+- Padding rows preserve `display: table-row` semantics
+- Works with `border-collapse`, `colspan`, sticky headers, and inline styles (heatmaps)
+- No CSS hacks needed
+
+**Sticky header:** Add `sticky top-0 z-10 bg-surface-secondary` to `<thead>`. The virtualized body scrolls underneath.
+
+**Complex tables:** For multi-column tables with inline styles (e.g., options chain OI heatmaps, sector color borders), this is the **only** pattern that preserves all styling. Do not attempt div-based tables or absolute positioning.
+
 ### Metric Cards
 
 Vertical stack: label (11px `--text-muted`) → value (20px JetBrains Mono) → change badge (11px, semantic color on dim background, `radius: 4px`, `padding: 1px 6px`, arrow character ▲/▼).

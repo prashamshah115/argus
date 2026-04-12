@@ -10,23 +10,13 @@ import {
   Cell,
 } from 'recharts';
 import { RECHARTS_THEME } from '@/lib/constants';
+import { CHART_THEME } from '@/lib/chart-theme';
 import type { MomentumBar } from '@dataplat/sdk';
 
 interface MomentumChartProps {
   data: MomentumBar[];
   height: number;
 }
-
-const tooltipStyle = {
-  backgroundColor: '#1e2230',
-  border: '1px solid #353b4a',
-  borderRadius: '8px',
-  fontSize: '12px',
-  fontFamily: "'JetBrains Mono', monospace",
-  color: '#e8eaf0',
-  padding: '8px 12px',
-  boxShadow: 'none',
-};
 
 export function MomentumChart({ data, height }: MomentumChartProps) {
   return (
@@ -38,7 +28,7 @@ export function MomentumChart({ data, height }: MomentumChartProps) {
           vertical={false}
         />
         <XAxis
-          dataKey="weekStart"
+          dataKey="date"
           tick={RECHARTS_THEME.axis.tick}
           axisLine={false}
           tickLine={false}
@@ -54,17 +44,17 @@ export function MomentumChart({ data, height }: MomentumChartProps) {
           width={42}
         />
         <Tooltip
-          contentStyle={tooltipStyle}
-          labelStyle={{ color: RECHARTS_THEME.tooltip.label, marginBottom: 4 }}
+          contentStyle={CHART_THEME.tooltip.contentStyle}
+          labelStyle={CHART_THEME.tooltip.labelStyle}
           formatter={(value) => [`${Number(value).toFixed(2)}%`, 'Return']}
-          cursor={{ fill: 'rgba(255,255,255,0.03)' }}
+          cursor={CHART_THEME.cursor.momentum}
         />
         <ReferenceLine y={0} stroke="#252a36" strokeWidth={1} />
         <Bar dataKey="returnPct" radius={[3, 3, 0, 0]}>
           {data.map((entry, i) => (
             <Cell
               key={i}
-              fill={entry.returnPct >= 0 ? '#10b981' : '#ef4444'}
+              fill={entry.returnPct >= 0 ? CHART_THEME.semantic.momentumUp : CHART_THEME.semantic.momentumDown}
               opacity={0.7}
             />
           ))}

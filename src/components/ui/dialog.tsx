@@ -44,7 +44,10 @@ const DialogContent = forwardRef<
       {...props}
     >
       {children}
-      <DialogPrimitive.Close className="absolute right-4 top-4 rounded-md p-1 text-text-muted hover:text-text-secondary transition-colors duration-[120ms] cursor-pointer">
+      <DialogPrimitive.Close
+        aria-label="Close dialog"
+        className="absolute right-4 top-4 rounded-md p-1 text-text-muted hover:text-text-secondary transition-colors duration-[120ms] cursor-pointer"
+      >
         <X size={14} strokeWidth={1.8} />
       </DialogPrimitive.Close>
     </DialogPrimitive.Content>

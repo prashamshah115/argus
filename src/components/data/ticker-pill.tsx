@@ -36,6 +36,7 @@ export function TickerPill({ ticker, color, onRemove, onClick, className }: Tick
       {onRemove && (
         <button
           onClick={onRemove}
+          aria-label={`Remove ${ticker}`}
           className="flex p-0 text-text-muted hover:text-negative transition-colors duration-[120ms] cursor-pointer"
         >
           <X size={12} strokeWidth={1.8} />

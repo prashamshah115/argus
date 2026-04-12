@@ -35,6 +35,7 @@ const ALLOWED_CHANNELS = [
   'argus:options:ivhistory',
   'argus:options:oi',
   'argus:options:volume',
+  'argus:options:flowsurface',
   'argus:market:movers',
   'argus:market:active',
   'argus:market:sectors',

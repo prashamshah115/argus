@@ -18,8 +18,8 @@ export function MarketPulse({ indexPrices, indexSparklines, latestYield, ivGauge
     ? latestYield.yield10Year - latestYield.yield2Year : null;
 
   return (
-    <div className="flex items-center justify-between rounded-xl border border-border-subtle bg-surface-secondary px-4 py-2.5 gap-2">
-      <div className="flex items-center gap-1.5">
+    <div className="flex items-center justify-between flex-wrap rounded-xl border border-border-subtle bg-surface-secondary px-4 py-2.5 gap-2">
+      <div className="flex items-center gap-1.5 flex-wrap">
         {indexPrices.map((idx) => (
           <button
             key={idx.ticker}

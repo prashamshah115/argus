@@ -10,7 +10,7 @@ import {
   Area,
   ComposedChart,
 } from 'recharts';
-import { RECHARTS_THEME, CHART_COLORS } from '@/lib/constants';
+import { CHART_THEME } from '@/lib/chart-theme';
 
 interface Series {
   dataKey: string;
@@ -31,17 +31,6 @@ interface LineChartProps {
   showGrid?: boolean;
 }
 
-const tooltipStyle = {
-  backgroundColor: '#1e2230',
-  border: '1px solid #353b4a',
-  borderRadius: '8px',
-  fontSize: '12px',
-  fontFamily: "'JetBrains Mono', monospace",
-  color: '#e8eaf0',
-  padding: '8px 12px',
-  boxShadow: 'none',
-};
-
 export function LineChart({
   data,
   series,
@@ -60,14 +49,14 @@ export function LineChart({
       <ChartComp data={data} margin={{ top: 8, right: 12, bottom: 4, left: 0 }}>
         {showGrid && (
           <CartesianGrid
-            stroke={RECHARTS_THEME.grid.stroke}
-            strokeWidth={RECHARTS_THEME.grid.strokeWidth}
+            stroke={CHART_THEME.grid.stroke}
+            strokeWidth={CHART_THEME.grid.strokeWidth}
             vertical={false}
           />
         )}
         <XAxis
           dataKey={xKey}
-          tick={RECHARTS_THEME.axis.tick}
+          tick={CHART_THEME.axis.tick}
           axisLine={false}
           tickLine={false}
           tickFormatter={xTickFormatter ?? ((v: string) => v.slice?.(5) ?? v)}
@@ -75,26 +64,26 @@ export function LineChart({
           minTickGap={40}
         />
         <YAxis
-          tick={RECHARTS_THEME.axis.tick}
+          tick={CHART_THEME.axis.tick}
           axisLine={false}
           tickLine={false}
           tickFormatter={yTickFormatter}
           width={42}
         />
         <Tooltip
-          contentStyle={tooltipStyle}
-          labelStyle={{ color: RECHARTS_THEME.tooltip.label, marginBottom: 4 }}
-          cursor={{ stroke: '#5b8cff', strokeWidth: 1, strokeDasharray: '4 3' }}
+          contentStyle={CHART_THEME.tooltip.contentStyle}
+          labelStyle={CHART_THEME.tooltip.labelStyle}
+          cursor={CHART_THEME.cursor.line}
         />
         {showLegend && (
           <Legend
             iconType="rect"
             iconSize={10}
-            wrapperStyle={{ fontSize: '11px', fontFamily: "'DM Sans', sans-serif", color: '#8b90a0' }}
+            wrapperStyle={{ fontSize: '11px', fontFamily: CHART_THEME.fonts.sans, color: CHART_THEME.surface.textSecondary }}
           />
         )}
         {series.map((s, i) => {
-          const color = s.color ?? CHART_COLORS[i % CHART_COLORS.length]!;
+          const color = s.color ?? CHART_THEME.series[i % CHART_THEME.series.length]!;
           return showArea ? (
             <Area
               key={s.dataKey}

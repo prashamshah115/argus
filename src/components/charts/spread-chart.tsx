@@ -9,23 +9,13 @@ import {
   ReferenceLine,
 } from 'recharts';
 import { RECHARTS_THEME } from '@/lib/constants';
+import { CHART_THEME } from '@/lib/chart-theme';
 import type { TreasuryYield } from '@dataplat/sdk';
 
 interface SpreadChartProps {
   data: TreasuryYield[];
   height: number;
 }
-
-const tooltipStyle = {
-  backgroundColor: '#1e2230',
-  border: '1px solid #353b4a',
-  borderRadius: '8px',
-  fontSize: '12px',
-  fontFamily: "'JetBrains Mono', monospace",
-  color: '#e8eaf0',
-  padding: '8px 12px',
-  boxShadow: 'none',
-};
 
 export function SpreadChart({ data, height }: SpreadChartProps) {
   const spreads = data
@@ -42,12 +32,12 @@ export function SpreadChart({ data, height }: SpreadChartProps) {
       <AreaChart data={spreads} margin={{ top: 8, right: 12, bottom: 4, left: 0 }}>
         <defs>
           <linearGradient id="spreadPos" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#34d399" stopOpacity={0.2} />
-            <stop offset="100%" stopColor="#34d399" stopOpacity={0} />
+            <stop offset="0%" stopColor={CHART_THEME.semantic.positive} stopOpacity={0.2} />
+            <stop offset="100%" stopColor={CHART_THEME.semantic.positive} stopOpacity={0} />
           </linearGradient>
           <linearGradient id="spreadNeg" x1="0" y1="1" x2="0" y2="0">
-            <stop offset="0%" stopColor="#ef4444" stopOpacity={0.2} />
-            <stop offset="100%" stopColor="#ef4444" stopOpacity={0} />
+            <stop offset="0%" stopColor={CHART_THEME.semantic.momentumDown} stopOpacity={0.2} />
+            <stop offset="100%" stopColor={CHART_THEME.semantic.momentumDown} stopOpacity={0} />
           </linearGradient>
         </defs>
         <CartesianGrid
@@ -72,16 +62,16 @@ export function SpreadChart({ data, height }: SpreadChartProps) {
           width={42}
         />
         <Tooltip
-          contentStyle={tooltipStyle}
-          labelStyle={{ color: RECHARTS_THEME.tooltip.label, marginBottom: 4 }}
+          contentStyle={CHART_THEME.tooltip.contentStyle}
+          labelStyle={CHART_THEME.tooltip.labelStyle}
           formatter={(value) => [`${Number(value).toFixed(3)}%`, '2s10s Spread']}
-          cursor={{ stroke: '#5b8cff', strokeWidth: 1, strokeDasharray: '4 3' }}
+          cursor={CHART_THEME.cursor.line}
         />
-        <ReferenceLine y={0} stroke="#ef4444" strokeWidth={1} strokeDasharray="4 3" opacity={0.5} />
+        <ReferenceLine y={0} stroke={CHART_THEME.semantic.momentumDown} strokeWidth={1} strokeDasharray="4 3" opacity={0.5} />
         <Area
           type="monotone"
           dataKey="spread"
-          stroke="#8b90a0"
+          stroke={CHART_THEME.surface.textSecondary}
           strokeWidth={1.5}
           fill="url(#spreadPos)"
           dot={false}

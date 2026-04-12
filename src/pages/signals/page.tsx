@@ -6,6 +6,7 @@ import { PageHeader } from '@/components/layout/page-header';
 import { Section } from '@/components/layout/section';
 import { Card, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
+import { ErrorState } from '@/components/data/error-state';
 import { MoverRow } from '@/components/data/mover-row';
 import { EmptyState } from '@/components/data/empty-state';
 import { useSignalsData } from '@/hooks/use-signals-data';
@@ -13,7 +14,19 @@ import { cn } from '@/lib/utils';
 
 export function SignalsPage() {
   const navigate = useNavigate();
-  const { data, isLoading } = useSignalsData();
+  const { data, isLoading, isError, refetch } = useSignalsData();
+
+  if (isError) {
+    return (
+      <PageShell header={<PageHeader icon={<Zap size={18} strokeWidth={1.8} />} title="Signals" />}>
+        <ErrorState
+          title="Signals unavailable"
+          description="Could not load signal data. Check your connection and try again."
+          onRetry={refetch}
+        />
+      </PageShell>
+    );
+  }
 
   if (isLoading || !data) {
     return (
@@ -107,6 +120,9 @@ export function SignalsPage() {
                 <tr
                   key={`${d.ticker}-${d.exDate}-${i}`}
                   onClick={() => navigate(`/ticker/${d.ticker}`)}
+                  tabIndex={0}
+                  role="link"
+                  onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') navigate(`/ticker/${d.ticker}`); }}
                   className={cn(
                     'cursor-pointer transition-colors duration-[80ms]',
                     d.changePct > 0 ? 'bg-positive/[0.04] hover:bg-positive-dim' : 'bg-negative/[0.04] hover:bg-negative-dim',

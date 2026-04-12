@@ -6,6 +6,7 @@ import { FullbleedShell } from '@/components/layout/fullbleed-shell';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { Skeleton } from '@/components/ui/skeleton';
+import { ErrorState } from '@/components/data/error-state';
 import { useTickerOHLCV, useTickerInfo } from '@/hooks/use-ticker-data';
 import { ChangeBadge } from '@/components/data/change-badge';
 import { ChartTab } from './chart-tab';
@@ -24,7 +25,7 @@ export function TickerPage() {
   const [tab, setTab] = useState('company');
   const [interval, setInterval] = useState<OHLCVInterval>('1d');
 
-  const { data: bars = [], isLoading } = useTickerOHLCV(ticker, interval);
+  const { data: bars = [], isLoading, isError, refetch } = useTickerOHLCV(ticker, interval);
   const { data: info } = useTickerInfo(ticker);
 
   const lastBar = bars.at(-1);
@@ -75,7 +76,15 @@ export function TickerPage() {
   return (
     <Tabs value={tab} onValueChange={setTab} className="h-full">
       <FullbleedShell toolbar={toolbar}>
-        {isLoading ? (
+        {isError ? (
+          <div className="p-6">
+            <ErrorState
+              title="Chart unavailable"
+              description="Could not load price data. Check your connection and try again."
+              onRetry={refetch}
+            />
+          </div>
+        ) : isLoading ? (
           <div className="p-6">
             <Skeleton className="h-[400px] w-full" />
           </div>

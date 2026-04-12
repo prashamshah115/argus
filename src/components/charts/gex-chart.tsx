@@ -1,6 +1,7 @@
 import { useRef, useEffect } from 'react';
 import * as d3 from 'd3';
 import type { GEXPoint } from '@dataplat/sdk';
+import { CHART_THEME } from '@/lib/chart-theme';
 
 interface GEXChartProps {
   data: GEXPoint[];
@@ -39,12 +40,12 @@ export function GEXChart({ data, currentPrice, height }: GEXChartProps) {
     // Grid
     y.ticks(5).forEach((t) => {
       g.append('line').attr('x1', 0).attr('x2', iW).attr('y1', y(t)).attr('y2', y(t))
-        .attr('stroke', '#1c2028').attr('stroke-width', 0.5);
+        .attr('stroke', CHART_THEME.surface.borderSubtle).attr('stroke-width', 0.5);
     });
 
     // Zero line
     g.append('line').attr('x1', 0).attr('x2', iW).attr('y1', y(0)).attr('y2', y(0))
-      .attr('stroke', '#252a36').attr('stroke-width', 1);
+      .attr('stroke', CHART_THEME.surface.borderDefault).attr('stroke-width', 1);
 
     // Bars
     filtered.forEach((d) => {
@@ -55,7 +56,7 @@ export function GEXChart({ data, currentPrice, height }: GEXChartProps) {
       g.append('rect')
         .attr('x', bx).attr('y', barY).attr('width', bw).attr('height', barH)
         .attr('rx', 2)
-        .attr('fill', d.netGamma >= 0 ? '#34d399' : '#ef4444')
+        .attr('fill', d.netGamma >= 0 ? CHART_THEME.semantic.positive : CHART_THEME.semantic.momentumDown)
         .attr('opacity', 0.7);
     });
 
@@ -65,7 +66,7 @@ export function GEXChart({ data, currentPrice, height }: GEXChartProps) {
         Math.abs(c.strike - currentPrice) < Math.abs(p.strike - currentPrice) ? c : p);
       const cx = (x(closest.strike) ?? 0) + x.bandwidth() / 2;
       g.append('line').attr('x1', cx).attr('x2', cx).attr('y1', 0).attr('y2', iH)
-        .attr('stroke', '#5b8cff').attr('stroke-width', 1.5).attr('stroke-dasharray', '4,3');
+        .attr('stroke', CHART_THEME.surface.accent).attr('stroke-width', 1.5).attr('stroke-dasharray', '4,3');
     }
 
     // Axes
@@ -75,8 +76,8 @@ export function GEXChart({ data, currentPrice, height }: GEXChartProps) {
       .call((a) => {
         a.select('.domain').remove();
         a.selectAll('.tick line').remove();
-        a.selectAll('.tick text').attr('fill', '#555b6e').attr('font-size', '8px')
-          .attr('font-family', "'JetBrains Mono', monospace");
+        a.selectAll('.tick text').attr('fill', CHART_THEME.surface.textMuted).attr('font-size', '8px')
+          .attr('font-family', CHART_THEME.fonts.mono);
       });
 
     g.append('g').call(d3.axisLeft(y).ticks(5).tickFormat((d) => {
@@ -85,8 +86,8 @@ export function GEXChart({ data, currentPrice, height }: GEXChartProps) {
     })).call((a) => {
       a.select('.domain').remove();
       a.selectAll('.tick line').remove();
-      a.selectAll('.tick text').attr('fill', '#555b6e').attr('font-size', '9px')
-        .attr('font-family', "'JetBrains Mono', monospace");
+      a.selectAll('.tick text').attr('fill', CHART_THEME.surface.textMuted).attr('font-size', '9px')
+        .attr('font-family', CHART_THEME.fonts.mono);
     });
   }, [data, currentPrice, height]);
 

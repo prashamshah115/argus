@@ -32,7 +32,7 @@ export function MetricCard({
   return (
     <div
       className={cn(
-        'rounded-lg border border-border-subtle bg-surface-secondary p-3',
+        'rounded-lg border border-border-subtle bg-surface-secondary p-3 hover:border-border-default transition-colors duration-200',
         className,
       )}
     >

@@ -3,6 +3,7 @@ import { PageShell } from '@/components/layout/page-shell';
 import { PageHeader } from '@/components/layout/page-header';
 import { Section } from '@/components/layout/section';
 import { Skeleton } from '@/components/ui/skeleton';
+import { ErrorState } from '@/components/data/error-state';
 import { MetricCard } from '@/components/data/metric-card';
 import { ChartContainer } from '@/components/charts/chart-container';
 import { LineChart } from '@/components/charts/line-chart';
@@ -11,7 +12,19 @@ import { SpreadChart } from '@/components/charts/spread-chart';
 import { useMacroData } from '@/hooks/use-macro-data';
 
 export function MacroPage() {
-  const { data, isLoading } = useMacroData();
+  const { data, isLoading, isError, refetch } = useMacroData();
+
+  if (isError) {
+    return (
+      <PageShell header={<PageHeader icon={<Globe size={18} strokeWidth={1.8} />} title="Macro" />}>
+        <ErrorState
+          title="Macro data unavailable"
+          description="Economic data failed to load. Check your connection and try again."
+          onRetry={refetch}
+        />
+      </PageShell>
+    );
+  }
 
   if (isLoading || !data) {
     return (

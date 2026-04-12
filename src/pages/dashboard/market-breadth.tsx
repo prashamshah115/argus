@@ -60,8 +60,17 @@ export function MarketBreadth({ breadth, highLowCounts }: MarketBreadthProps) {
       {/* 52-week hi/lo counts */}
       {highLowCounts && (
         <Card
+          role="button"
+          tabIndex={0}
           className="flex flex-col items-center justify-center gap-1 p-3 min-w-[140px] cursor-pointer hover:border-border-default transition-colors duration-[120ms]"
           onClick={() => navigate('/signals')}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              navigate('/signals');
+            }
+          }}
+          aria-label="View 52-week highs and lows signals"
         >
           <span className="text-[11px] font-semibold uppercase tracking-[0.08em] text-text-muted">
             52W HI / LO

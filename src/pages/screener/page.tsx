@@ -1,13 +1,16 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useRef, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useVirtualizer } from '@tanstack/react-virtual';
 import { Filter, ArrowUpDown, ArrowUp, ArrowDown } from 'lucide-react';
 import { formatCurrency, formatPercent, formatLargeNumber } from '@dataplat/sdk';
 import type { ScreenerRow } from '@dataplat/sdk';
 import { PageShell } from '@/components/layout/page-shell';
 import { PageHeader } from '@/components/layout/page-header';
 import { Skeleton } from '@/components/ui/skeleton';
-import { heatColor } from '@/components/data/heat-cell';
+import { ErrorState } from '@/components/data/error-state';
+
 import { useScreener } from '@/hooks/use-screener';
+import { useKeyboardNavigation } from '@/hooks/use-keyboard-navigation';
 import { cn } from '@/lib/utils';
 
 type SortKey = keyof ScreenerRow;
@@ -17,7 +20,8 @@ const SECTORS = ['All', 'Tech & Electronics', 'Software & Services', 'Financials
 
 export function ScreenerPage() {
   const navigate = useNavigate();
-  const { data: rawData, isLoading } = useScreener();
+  const { data: rawData, isLoading, isError, refetch } = useScreener();
+  const tableRef = useRef<HTMLDivElement>(null);
   const [sector, setSector] = useState('All');
   const [sortKey, setSortKey] = useState<SortKey>('marketCap');
   const [sortDir, setSortDir] = useState<SortDir>('desc');
@@ -39,6 +43,24 @@ export function ScreenerPage() {
     });
   }, [rawData, sector, sortKey, sortDir, search]);
 
+  const { selectedIndex, onKeyDown } = useKeyboardNavigation({
+    items: filtered,
+    onSelect: (r) => navigate(`/ticker/${r.ticker}`),
+    containerRef: tableRef,
+  });
+
+  const rowVirtualizer = useVirtualizer({
+    count: filtered.length,
+    getScrollElement: () => tableRef.current,
+    estimateSize: () => 40,
+    overscan: 10,
+  });
+
+  // Scroll to top when sort or filter changes
+  useEffect(() => {
+    rowVirtualizer.scrollToIndex(0);
+  }, [sortKey, sortDir, sector, search]);
+
   function toggleSort(key: SortKey) {
     if (sortKey === key) setSortDir((d) => (d === 'asc' ? 'desc' : 'asc'));
     else { setSortKey(key); setSortDir('desc'); }
@@ -47,6 +69,18 @@ export function ScreenerPage() {
   function SortIcon({ col }: { col: SortKey }) {
     if (sortKey !== col) return <ArrowUpDown size={10} className="opacity-30" />;
     return sortDir === 'asc' ? <ArrowUp size={10} /> : <ArrowDown size={10} />;
+  }
+
+  if (isError) {
+    return (
+      <PageShell header={<PageHeader title="Screener" />}>
+        <ErrorState
+          title="Screener unavailable"
+          description="Could not load ticker data. Check your connection and try again."
+          onRetry={refetch}
+        />
+      </PageShell>
+    );
   }
 
   if (isLoading) {
@@ -91,8 +125,13 @@ export function ScreenerPage() {
         />
       </div>
 
-      {/* Table */}
-      <div className="rounded-xl border border-border-subtle bg-surface-secondary overflow-auto max-h-[calc(100vh-260px)]">
+      {/* Table — tabIndex makes it focusable so j/k/Enter keyboard nav activates on focus */}
+      <div
+        ref={tableRef}
+        tabIndex={0}
+        onKeyDown={onKeyDown}
+        className="rounded-xl border border-border-subtle bg-surface-secondary overflow-auto max-h-[calc(100vh-260px)] outline-none focus:ring-1 focus:ring-accent/30"
+      >
         <table className="w-full border-collapse">
           <thead>
             <tr>
@@ -126,50 +165,75 @@ export function ScreenerPage() {
             </tr>
           </thead>
           <tbody>
-            {filtered.map((r) => (
-              <tr
-                key={r.ticker}
-                onClick={() => navigate(`/ticker/${r.ticker}`)}
-                className="cursor-pointer transition-colors duration-[80ms] hover:bg-surface-tertiary"
-              >
-                <td className="px-3.5 py-2.5 border-b border-border-subtle font-mono font-bold text-accent text-[14px]">
-                  {r.ticker}
-                </td>
-                <td className="px-3.5 py-2.5 border-b border-border-subtle text-text-secondary max-w-[240px] truncate">
-                  {r.name.slice(0, 30)}
-                </td>
-                <td className="px-3.5 py-2.5 border-b border-border-subtle text-[12px] text-text-muted">
-                  {r.sector}
-                </td>
-                <td className="px-3.5 py-2.5 border-b border-border-subtle text-right font-mono">
-                  {formatCurrency(r.close)}
-                </td>
-                <td
-                  className="px-3.5 py-2.5 border-b border-border-subtle text-right font-mono text-text-primary"
-                  style={{ background: heatColor(r.changePct) }}
+            {(() => {
+              const virtualItems = rowVirtualizer.getVirtualItems();
+              const paddingTop = virtualItems.length > 0 ? (virtualItems[0]?.start ?? 0) : 0;
+              const paddingBottom = virtualItems.length > 0
+                ? rowVirtualizer.getTotalSize() - (virtualItems[virtualItems.length - 1]?.end ?? 0)
+                : 0;
+              return (
+                <>
+                  {paddingTop > 0 && <tr><td colSpan={11} style={{ height: paddingTop, padding: 0, border: 'none' }} /></tr>}
+                  {virtualItems.map((virtualRow) => {
+                    const r = filtered[virtualRow.index]!;
+                    const idx = virtualRow.index;
+                    return (
+                      <tr
+                        key={r.ticker}
+                        data-index={virtualRow.index}
+                        data-nav-row
+                        onClick={() => navigate(`/ticker/${r.ticker}`)}
+                        tabIndex={0}
+                        role="link"
+                        onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') navigate(`/ticker/${r.ticker}`); }}
+                        className={cn(
+                    'cursor-pointer transition-colors duration-[120ms] hover:bg-surface-tertiary',
+                    idx === selectedIndex && 'bg-accent-glow',
+                  )}
                 >
-                  {formatPercent(r.changePct)}
-                </td>
-                <td className="px-3.5 py-2.5 border-b border-border-subtle text-right font-mono">
-                  {formatLargeNumber(r.marketCap)}
-                </td>
-                <td className="px-3.5 py-2.5 border-b border-border-subtle text-right font-mono text-text-muted">
-                  {r.pe != null ? r.pe.toFixed(1) : '—'}
-                </td>
-                <td className="px-3.5 py-2.5 border-b border-border-subtle text-right font-mono">
-                  {r.revenue != null ? formatLargeNumber(r.revenue) : '—'}
-                </td>
-                <td className={cn('px-3.5 py-2.5 border-b border-border-subtle text-right font-mono', (r.grossMargin ?? 0) >= 50 && 'text-positive')}>
-                  {r.grossMargin != null ? `${r.grossMargin}%` : '—'}
-                </td>
-                <td className={cn('px-3.5 py-2.5 border-b border-border-subtle text-right font-mono', (r.netMargin ?? 0) >= 0 ? 'text-positive' : 'text-negative')}>
-                  {r.netMargin != null ? `${r.netMargin}%` : '—'}
-                </td>
-                <td className="px-3.5 py-2.5 border-b border-border-subtle text-right font-mono text-text-muted">
-                  {formatLargeNumber(r.volume)}
-                </td>
-              </tr>
-            ))}
+                  <td className="px-3.5 py-2.5 border-b border-border-subtle font-mono font-bold text-accent text-[14px]">
+                    {r.ticker}
+                  </td>
+                  <td className="px-3.5 py-2.5 border-b border-border-subtle text-text-secondary max-w-[240px] truncate">
+                    {r.name.slice(0, 30)}
+                  </td>
+                  <td className="px-3.5 py-2.5 border-b border-border-subtle text-[12px] text-text-muted">
+                    {r.sector}
+                  </td>
+                  <td className="px-3.5 py-2.5 border-b border-border-subtle text-right font-mono">
+                    {formatCurrency(r.close)}
+                  </td>
+                  <td className={cn(
+                    'px-3.5 py-2.5 border-b border-border-subtle text-right font-mono font-semibold',
+                    r.changePct >= 0 ? 'text-positive' : 'text-negative',
+                  )}>
+                    {formatPercent(r.changePct)}
+                  </td>
+                  <td className="px-3.5 py-2.5 border-b border-border-subtle text-right font-mono">
+                    {formatLargeNumber(r.marketCap)}
+                  </td>
+                  <td className="px-3.5 py-2.5 border-b border-border-subtle text-right font-mono text-text-muted">
+                    {r.pe != null ? r.pe.toFixed(1) : '—'}
+                  </td>
+                  <td className="px-3.5 py-2.5 border-b border-border-subtle text-right font-mono">
+                    {r.revenue != null ? formatLargeNumber(r.revenue) : '—'}
+                  </td>
+                  <td className={cn('px-3.5 py-2.5 border-b border-border-subtle text-right font-mono', (r.grossMargin ?? 0) >= 50 && 'text-positive')}>
+                    {r.grossMargin != null ? `${r.grossMargin}%` : '—'}
+                  </td>
+                  <td className={cn('px-3.5 py-2.5 border-b border-border-subtle text-right font-mono', (r.netMargin ?? 0) >= 0 ? 'text-positive' : 'text-negative')}>
+                    {r.netMargin != null ? `${r.netMargin}%` : '—'}
+                  </td>
+                  <td className="px-3.5 py-2.5 border-b border-border-subtle text-right font-mono text-text-muted">
+                    {formatLargeNumber(r.volume)}
+                  </td>
+                      </tr>
+                    );
+                  })}
+                  {paddingBottom > 0 && <tr><td colSpan={11} style={{ height: paddingBottom, padding: 0, border: 'none' }} /></tr>}
+                </>
+              );
+            })()}
           </tbody>
         </table>
       </div>

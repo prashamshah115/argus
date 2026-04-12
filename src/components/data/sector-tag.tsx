@@ -25,7 +25,7 @@ export function SectorTag({ sector, returnPct, tickerCount, className }: SectorT
       {returnPct != null && (
         <div
           className={cn(
-            'font-mono text-[22px] font-semibold',
+            'font-mono text-[18px] font-semibold',
             returnPct >= 0 ? 'text-positive' : 'text-negative',
           )}
         >

@@ -1,21 +1,21 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { BarChart3 } from 'lucide-react';
 import { formatCurrency, formatPercent, normalizeToBase100 } from '@dataplat/sdk';
-import type { UniverseEntry } from '@dataplat/sdk';
-import { searchTickers } from '@/lib/sdk';
 import { PageShell } from '@/components/layout/page-shell';
 import { PageHeader } from '@/components/layout/page-header';
 import { Section } from '@/components/layout/section';
 import { Card, CardTitle } from '@/components/ui/card';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { Skeleton } from '@/components/ui/skeleton';
+import { ErrorState } from '@/components/data/error-state';
 import { TickerPill } from '@/components/data/ticker-pill';
+import { TickerSearchInput } from '@/components/data/ticker-search-input';
 import { ChartContainer } from '@/components/charts/chart-container';
 import { LineChart } from '@/components/charts/line-chart';
 import { useCompareData } from '@/hooks/use-compare-data';
 import { CHART_COLORS } from '@/lib/constants';
 import { cn } from '@/lib/utils';
-import { Plus } from 'lucide-react';
+
 
 const PERIODS = [
   { label: '1M', days: 30 },
@@ -28,27 +28,10 @@ const PERIODS = [
 export function ComparePage() {
   const [tickers, setTickers] = useState(['AAPL', 'MSFT', 'NVDA', 'GOOGL']);
   const [period, setPeriod] = useState(180);
-  const [addInput, setAddInput] = useState('');
-  const [suggestions, setSuggestions] = useState<UniverseEntry[]>([]);
-  const [showSuggestions, setShowSuggestions] = useState(false);
-
-  const { data, isLoading } = useCompareData(tickers, period);
-
-  useEffect(() => {
-    if (addInput.length < 1) { setSuggestions([]); return; }
-    const timeout = setTimeout(() => {
-      searchTickers(addInput, 6).then((r) => {
-        setSuggestions(r.filter((s) => !tickers.includes(s.ticker)));
-        setShowSuggestions(true);
-      });
-    }, 150);
-    return () => clearTimeout(timeout);
-  }, [addInput, tickers]);
+  const { data, isLoading, isError, refetch } = useCompareData(tickers, period);
 
   function addTicker(t: string) {
     if (!tickers.includes(t) && tickers.length < 8) setTickers([...tickers, t]);
-    setAddInput('');
-    setShowSuggestions(false);
   }
 
   // Build normalized chart data
@@ -100,39 +83,24 @@ export function ComparePage() {
           />
         ))}
         {tickers.length < 8 && (
-          <div className="relative">
-            <div className="flex items-center gap-1 rounded-pill bg-surface-tertiary border border-border-default px-2.5 py-1">
-              <Plus size={12} strokeWidth={1.8} className="text-text-muted" />
-              <input
-                placeholder="Add ticker"
-                value={addInput}
-                onChange={(e) => setAddInput(e.target.value.toUpperCase())}
-                onKeyDown={(e) => { if (e.key === 'Enter' && addInput.trim()) addTicker(addInput.trim()); }}
-                onFocus={() => { if (suggestions.length > 0) setShowSuggestions(true); }}
-                onBlur={() => setTimeout(() => setShowSuggestions(false), 150)}
-                className="bg-transparent border-none outline-none text-text-primary font-mono text-[13px] w-20 placeholder:text-text-muted placeholder:font-sans"
-              />
-            </div>
-            {showSuggestions && suggestions.length > 0 && (
-              <div className="absolute top-full left-0 mt-1 min-w-[200px] rounded-lg border border-border-default bg-surface-secondary z-50 overflow-hidden">
-                {suggestions.map((s) => (
-                  <button
-                    key={s.ticker}
-                    onMouseDown={() => addTicker(s.ticker)}
-                    className="flex items-center gap-2 w-full px-2.5 py-1.5 text-left bg-transparent border-none cursor-pointer hover:bg-surface-tertiary transition-colors duration-[80ms]"
-                  >
-                    <span className="font-mono text-[13px] font-bold text-text-primary min-w-[45px]">{s.ticker}</span>
-                    <span className="text-[13px] text-text-muted truncate">{s.name.slice(0, 25)}</span>
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
+          <TickerSearchInput
+            onSelect={addTicker}
+            excludeTickers={tickers}
+            placeholder="Add ticker"
+            dropdownAlign="left"
+          />
         )}
       </div>
 
       {/* Performance Chart */}
-      <ChartContainer title="INDEXED PERFORMANCE · BASE 100" height={400} isLoading={isLoading} isEmpty={chartData.length === 0}>
+      {isError ? (
+        <ErrorState
+          title="Comparison unavailable"
+          description="Could not load price data for these tickers. Try again."
+          onRetry={refetch}
+        />
+      ) : null}
+      <ChartContainer title="INDEXED PERFORMANCE · BASE 100" height={400} isLoading={isLoading && !isError} isEmpty={chartData.length === 0 && !isError}>
         <LineChart
           data={chartData}
           series={tickers.map((t, i) => ({

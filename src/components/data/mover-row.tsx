@@ -9,6 +9,7 @@ interface MoverRowProps {
   changePct?: number;
   volume?: number;
   onClick?: () => void;
+  selected?: boolean;
   className?: string;
 }
 
@@ -20,17 +21,21 @@ export function MoverRow({
   changePct,
   volume,
   onClick,
+  selected,
   className,
 }: MoverRowProps) {
   return (
     <button
+      data-nav-row
       onClick={onClick}
+      aria-label={`${ticker} — view details`}
       className={cn(
         'grid w-full items-center gap-1.5 rounded-md px-1.5 py-1.5',
         'bg-transparent border-none text-left cursor-pointer',
-        'transition-colors duration-[100ms] hover:bg-surface-tertiary',
-        volume
-          ? 'grid-cols-[20px_50px_1fr_auto_auto]'
+        'transition-colors duration-[120ms] hover:bg-surface-tertiary',
+        selected && 'bg-accent-glow',
+        volume != null
+          ? 'grid-cols-[20px_50px_1fr_80px_auto]'
           : 'grid-cols-[20px_50px_1fr_auto_auto]',
         className,
       )}

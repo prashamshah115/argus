@@ -31,6 +31,7 @@ interface NavItem {
   label: string;
   icon: keyof typeof ICON_MAP;
   shortcut?: string;
+  dynamic?: boolean;
 }
 
 const NAV_GROUPS: { label: string; items: NavItem[] }[] = [
@@ -44,7 +45,7 @@ const NAV_GROUPS: { label: string; items: NavItem[] }[] = [
   {
     label: 'Analysis',
     items: [
-      { path: '/options/SPY', label: 'Options', icon: 'Layers', shortcut: '⌘3' },
+      { path: '/options/SPY', label: 'Options', icon: 'Layers', shortcut: '⌘3', dynamic: true },
       { path: '/compare', label: 'Compare', icon: 'BarChart3', shortcut: '⌘4' },
     ],
   },
@@ -83,6 +84,7 @@ export function Sidebar({ onCommandOpen }: SidebarProps) {
           <TooltipTrigger asChild>
             <button
               onClick={onCommandOpen}
+              aria-label="Open command palette"
               className="flex h-9 w-9 items-center justify-center rounded-md text-text-muted hover:bg-surface-hover hover:text-text-secondary transition-colors duration-[120ms] cursor-pointer"
             >
               <Search size={18} strokeWidth={1.8} />
@@ -102,13 +104,18 @@ export function Sidebar({ onCommandOpen }: SidebarProps) {
             {gi > 0 && <Separator className="my-1 w-6" />}
             {group.items.map((item) => {
               const Icon = ICON_MAP[item.icon];
-              const active = isActive(item.path);
+              // For dynamic items (Options), use the current underlying if on that page
+              const resolvedPath = item.dynamic && location.pathname.startsWith('/options')
+                ? location.pathname
+                : item.path;
+              const active = isActive(item.dynamic ? '/options' : item.path);
 
               return (
                 <Tooltip key={item.path}>
                   <TooltipTrigger asChild>
                     <button
-                      onClick={() => navigate(item.path)}
+                      onClick={() => navigate(resolvedPath)}
+                      aria-label={item.label}
                       className={cn(
                         'flex h-9 w-9 items-center justify-center rounded-md transition-colors duration-[120ms] cursor-pointer',
                         active

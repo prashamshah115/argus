@@ -1,4 +1,5 @@
 import { useMemo } from 'react';
+import { CHART_THEME } from '@/lib/chart-theme';
 
 interface SparklineProps {
   /** Array of numeric values (close prices, or raw numbers) */
@@ -35,7 +36,7 @@ export function Sparkline({ data, width = 64, height = 24, className }: Sparklin
 
   const first = values[0]!;
   const last = values[values.length - 1]!;
-  const color = last >= first ? '#34d399' : '#f87171';
+  const color = last >= first ? CHART_THEME.semantic.positive : CHART_THEME.semantic.negative;
 
   const firstX = pad;
   const lastX = pad + ((values.length - 1) / (values.length - 1)) * (width - pad * 2);

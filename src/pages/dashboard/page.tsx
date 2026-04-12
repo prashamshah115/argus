@@ -1,5 +1,6 @@
 import { PageShell } from '@/components/layout/page-shell';
 import { Skeleton } from '@/components/ui/skeleton';
+import { ErrorState } from '@/components/data/error-state';
 import { useDashboardData } from '@/hooks/use-dashboard-data';
 import { MarketPulse } from './market-pulse';
 import { MarketBreadth } from './market-breadth';
@@ -11,7 +12,19 @@ import { SignalsStrip } from './signals-strip';
 import { WatchlistSection } from './watchlist-section';
 
 export function DashboardPage() {
-  const { data, isLoading } = useDashboardData();
+  const { data, isLoading, isError, refetch } = useDashboardData();
+
+  if (isError) {
+    return (
+      <PageShell>
+        <ErrorState
+          title="Dashboard unavailable"
+          description="Market data failed to load. Check your connection and try again."
+          onRetry={refetch}
+        />
+      </PageShell>
+    );
+  }
 
   if (isLoading || !data) {
     return (
