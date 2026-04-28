@@ -1,4 +1,5 @@
 import { Routes, Route, Navigate } from 'react-router-dom';
+import { lazy, Suspense } from 'react';
 import { AppShell } from './components/layout/app-shell';
 import { DashboardPage } from './pages/dashboard/page';
 import { TickerPage } from './pages/ticker/page';
@@ -7,6 +8,10 @@ import { ScreenerPage } from './pages/screener/page';
 import { MacroPage } from './pages/macro/page';
 import { ComparePage } from './pages/compare/page';
 import { SignalsPage } from './pages/signals/page';
+import { Skeleton } from './components/ui/skeleton';
+
+const CommoditiesPage = lazy(() => import('./pages/commodities/page').then(m => ({ default: m.CommoditiesPage })));
+const CommodityDetailPage = lazy(() => import('./pages/commodities/detail-page').then(m => ({ default: m.CommodityDetailPage })));
 
 export function App() {
   return (
@@ -18,6 +23,22 @@ export function App() {
         <Route path="/options/:underlying" element={<OptionsPage />} />
         <Route path="/screener" element={<ScreenerPage />} />
         <Route path="/macro" element={<MacroPage />} />
+        <Route 
+          path="/commodities" 
+          element={
+            <Suspense fallback={<div className="p-6"><Skeleton className="h-12 w-full" /></div>}>
+              <CommoditiesPage />
+            </Suspense>
+          } 
+        />
+        <Route 
+          path="/commodities/:ticker" 
+          element={
+            <Suspense fallback={<div className="p-6"><Skeleton className="h-12 w-full" /></div>}>
+              <CommodityDetailPage />
+            </Suspense>
+          } 
+        />
         <Route path="/compare" element={<ComparePage />} />
         <Route path="/signals" element={<SignalsPage />} />
         <Route path="*" element={<Navigate to="/" replace />} />

@@ -8,6 +8,7 @@ import {
   BarChart3,
   Globe,
   Zap,
+  LineChart,
   TrendingUp,
   Search,
 } from 'lucide-react';
@@ -28,6 +29,7 @@ const PAGES = [
   { label: 'Options', path: '/options', icon: Layers },
   { label: 'Compare', path: '/compare', icon: BarChart3 },
   { label: 'Macro', path: '/macro', icon: Globe },
+  { label: 'Commodities', path: '/commodities', icon: LineChart },
   { label: 'Signals', path: '/signals', icon: Zap },
 ];
 

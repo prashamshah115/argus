@@ -35,6 +35,26 @@ import type {
   PutCall,
   QueryResult,
   SchemaColumn,
+  EnergySpotPrice,
+  EnergySpotLatest,
+  CommodityOHLCV,
+  CommodityLatest,
+  CommodityReturn,
+  BrentWTISpread,
+  PetroleumWeekly,
+  PetroleumStocksVs5Yr,
+  OPECShare,
+  PersianGulfDependency,
+  CommodityOHLCVInterval,
+  CommodityOHLCVBar,
+  CommodityLatestReturn,
+  CommodityCorrelationPair,
+  RollingCorrelationPoint,
+  CommodityMover,
+  CommodityVolatility,
+  CommoditySpread,
+  SeasonalityPoint,
+  CommodityRatio,
 } from '@dataplat/sdk';
 
 async function invoke<T>(channel: string, data?: unknown): Promise<T> {
@@ -379,6 +399,141 @@ export async function getDilutionTimeSeries(
   ticker: string, periods?: 'annual' | 'quarterly',
 ): Promise<DilutionTimeSeriesPoint[]> {
   return invoke('argus:sec:dilution-timeseries', { ticker, periods });
+}
+
+// ── Commodities ────────────────────────────────────────────────────
+
+export async function getEnergySpotPrices(params?: DateRangeParams): Promise<EnergySpotPrice[]> {
+  return invoke('argus:commodities:energy-spot', params);
+}
+
+export async function getEnergySpotLatest(): Promise<EnergySpotLatest | null> {
+  return invoke('argus:commodities:energy-spot-latest');
+}
+
+export async function getCommodityOHLCV(
+  ticker: string,
+  params?: DateRangeParams,
+): Promise<CommodityOHLCV[]> {
+  return invoke('argus:commodities:ohlcv', { ticker, ...params });
+}
+
+export async function getCommodityOHLCVMulti(
+  tickers: string[],
+  params?: DateRangeParams,
+): Promise<CommodityOHLCV[]> {
+  return invoke('argus:commodities:ohlcv-multi', { tickers, ...params });
+}
+
+export async function getCommodityLatest(): Promise<CommodityLatest[]> {
+  return invoke('argus:commodities:latest');
+}
+
+export async function getCommodityReturns(
+  ticker: string,
+  params?: DateRangeParams,
+): Promise<CommodityReturn[]> {
+  return invoke('argus:commodities:returns', { ticker, ...params });
+}
+
+export async function getCommodityTickers(): Promise<string[]> {
+  return invoke('argus:commodities:tickers');
+}
+
+export async function getBrentWTISpread(params?: DateRangeParams): Promise<BrentWTISpread[]> {
+  return invoke('argus:commodities:brent-wti', params);
+}
+
+export async function getPetroleumWeekly(params?: DateRangeParams): Promise<PetroleumWeekly[]> {
+  return invoke('argus:commodities:petroleum-weekly', params);
+}
+
+export async function getPetroleumStocksVs5Yr(): Promise<PetroleumStocksVs5Yr[]> {
+  return invoke('argus:commodities:petroleum-stocks-5yr');
+}
+
+export async function getOPECShare(params?: DateRangeParams): Promise<OPECShare[]> {
+  return invoke('argus:commodities:opec', params);
+}
+
+export async function getPersianGulfDependency(params?: DateRangeParams): Promise<PersianGulfDependency[]> {
+  return invoke('argus:commodities:gulf-dep', params);
+}
+
+export async function getCommodityOHLCVInterval(
+  ticker: string,
+  interval: CommodityOHLCVInterval,
+  params?: DateRangeParams,
+): Promise<CommodityOHLCVBar[]> {
+  return invoke('argus:commodities:ohlcv-interval', { ticker, interval, ...params });
+}
+
+export async function getCommodityLatestReturns(): Promise<CommodityLatestReturn[]> {
+  return invoke('argus:commodities:latest-returns');
+}
+
+export async function getCommodityCorrelationMatrix(
+  tickers?: string[],
+  days?: number,
+): Promise<CommodityCorrelationPair[]> {
+  return invoke('argus:commodities:correlation', { tickers, days });
+}
+
+export async function getCrossAssetCorrelation(
+  commodityTickers: string[],
+  equityTickers: string[],
+  days = 180,
+): Promise<CommodityCorrelationPair[]> {
+  return invoke('argus:commodities:cross-asset-correlation', {
+    commodityTickers,
+    equityTickers,
+    days,
+  });
+}
+
+export async function getRollingCorrelation(
+  tickerA: string,
+  tickerB: string,
+  windowDays = 30,
+  lookbackDays = 730,
+): Promise<RollingCorrelationPoint[]> {
+  return invoke('argus:commodities:rolling-correlation', {
+    tickerA,
+    tickerB,
+    windowDays,
+    lookbackDays,
+  });
+}
+
+export async function getCommodityMovers(
+  limit?: number,
+): Promise<{ gainers: CommodityMover[]; losers: CommodityMover[] }> {
+  return invoke('argus:commodities:movers', { limit });
+}
+
+export async function getCommodityVolatility(
+  days?: number,
+): Promise<CommodityVolatility[]> {
+  return invoke('argus:commodities:volatility', { days });
+}
+
+export async function getCommoditySpreads(
+  days?: number,
+): Promise<CommoditySpread[]> {
+  return invoke('argus:commodities:spreads', { days });
+}
+
+export async function getCommoditySeasonality(
+  ticker: string,
+  years?: number,
+): Promise<SeasonalityPoint[]> {
+  return invoke('argus:commodities:seasonality', { ticker, years });
+}
+
+export async function getCommodityRatios(
+  lookbackDays?: number,
+): Promise<CommodityRatio[]> {
+  return invoke('argus:commodities:ratios', { lookbackDays });
 }
 
 // ── Status ─────────────────────────────────────────────────────────

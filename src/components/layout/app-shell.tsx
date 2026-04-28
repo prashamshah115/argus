@@ -23,7 +23,8 @@ export function AppShell({ children }: AppShellProps) {
       { key: '3', meta: true, handler: () => navigate('/options/SPY') },
       { key: '4', meta: true, handler: () => navigate('/compare') },
       { key: '5', meta: true, handler: () => navigate('/macro') },
-      { key: '6', meta: true, handler: () => navigate('/signals') },
+      { key: '6', meta: true, handler: () => navigate('/commodities') },
+      { key: '7', meta: true, handler: () => navigate('/signals') },
     ],
     [navigate],
   );
