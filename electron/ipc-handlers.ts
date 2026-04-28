@@ -22,6 +22,7 @@ import {
   getOptionChain,
   getExpirations,
   getIVSurface,
+  getFlowSurface,
   getIVSkew,
   getGreeksSnapshot,
   getIVHistory,
@@ -48,6 +49,42 @@ import {
   getOIWalls,
   rawQuery,
   getSchema,
+  getMarketBreadth,
+  get52WeekHighLowCounts,
+  get52WeekHighs,
+  get52WeekLows,
+  getDividendChanges,
+  getNotableInsiderBuys,
+  getUpcomingDividends,
+  getInsiderTrades,
+  getInsiderMonthly,
+  getInstitutionalHolders,
+  getMaterialEvents,
+  getSecFilings,
+  getDilutionSnapshot,
+  getDilutionTimeSeries,
+  getEnergySpotPrices,
+  getEnergySpotLatest,
+  getCommodityOHLCV,
+  getCommodityOHLCVMulti,
+  getCommodityLatest,
+  getCommodityReturns,
+  getCommodityTickers,
+  getBrentWTISpread,
+  getPetroleumWeekly,
+  getPetroleumStocksVs5Yr,
+  getOPECShare,
+  getPersianGulfDependency,
+  getCommodityOHLCVInterval,
+  getCommodityLatestReturns,
+  getCommodityCorrelationMatrix,
+  getCrossAssetCorrelation,
+  getRollingCorrelation,
+  getCommodityMovers,
+  getCommodityVolatility,
+  getCommoditySpreads,
+  getCommoditySeasonality,
+  getCommodityRatios,
 } from '@dataplat/sdk';
 
 /**
@@ -166,6 +203,10 @@ export function registerIpcHandlers(ipcMain: IpcMain, client: DataPlatClient): v
     return getVolumeProfile(client, params);
   });
 
+  ipcMain.handle('argus:options:flowsurface', async (_e, params) => {
+    return getFlowSurface(client, params);
+  });
+
   // ── Market ─────────────────────────────────────────────
   ipcMain.handle('argus:market:movers', async (_e, params) => {
     return getTopMovers(client, params.direction, params.limit);
@@ -256,5 +297,163 @@ export function registerIpcHandlers(ipcMain: IpcMain, client: DataPlatClient): v
   // ── Status ─────────────────────────────────────────────────────
   ipcMain.handle('argus:status:ping', async () => {
     return client.ping();
+  });
+
+  // ── Signals ────────────────────────────────────────────────────
+  ipcMain.handle('argus:signals:breadth', async () => {
+    return getMarketBreadth(client);
+  });
+
+  ipcMain.handle('argus:signals:hilo-counts', async () => {
+    return get52WeekHighLowCounts(client);
+  });
+
+  ipcMain.handle('argus:signals:highs', async (_e, params) => {
+    return get52WeekHighs(client, params?.limit);
+  });
+
+  ipcMain.handle('argus:signals:lows', async (_e, params) => {
+    return get52WeekLows(client, params?.limit);
+  });
+
+  ipcMain.handle('argus:signals:div-changes', async (_e, params) => {
+    return getDividendChanges(client, params?.limit);
+  });
+
+  ipcMain.handle('argus:signals:insider-buys', async (_e, params) => {
+    return getNotableInsiderBuys(client, params?.limit);
+  });
+
+  ipcMain.handle('argus:signals:upcoming-divs', async (_e, params) => {
+    return getUpcomingDividends(client, params?.limit);
+  });
+
+  // ── SEC ─────────────────────────────────────────────────────────
+  ipcMain.handle('argus:sec:insider-trades', async (_e, params) => {
+    return getInsiderTrades(client, params.ticker, params.days, params.limit);
+  });
+
+  ipcMain.handle('argus:sec:insider-monthly', async (_e, params) => {
+    return getInsiderMonthly(client, params.ticker, params.days);
+  });
+
+  ipcMain.handle('argus:sec:holders', async (_e, params) => {
+    return getInstitutionalHolders(client, params.ticker, params.limit);
+  });
+
+  ipcMain.handle('argus:sec:events', async (_e, params) => {
+    return getMaterialEvents(client, params.ticker, params.days, params.limit);
+  });
+
+  ipcMain.handle('argus:sec:filings', async (_e, params) => {
+    return getSecFilings(client, params.ticker, params.days, params.limit);
+  });
+
+  ipcMain.handle('argus:sec:dilution', async (_e, params) => {
+    return getDilutionSnapshot(client, params.ticker);
+  });
+
+  ipcMain.handle('argus:sec:dilution-timeseries', async (_e, params) => {
+    return getDilutionTimeSeries(client, params.ticker, params.periods);
+  });
+
+  // ── Commodities ──────────────────────────────────────────────────
+  ipcMain.handle('argus:commodities:energy-spot', async (_e, params) => {
+    return getEnergySpotPrices(client, params);
+  });
+
+  ipcMain.handle('argus:commodities:energy-spot-latest', async (_e) => {
+    return getEnergySpotLatest(client);
+  });
+
+  ipcMain.handle('argus:commodities:ohlcv', async (_e, params) => {
+    return getCommodityOHLCV(client, params.ticker, params);
+  });
+
+  ipcMain.handle('argus:commodities:ohlcv-multi', async (_e, params) => {
+    return getCommodityOHLCVMulti(client, params.tickers, params);
+  });
+
+  ipcMain.handle('argus:commodities:latest', async (_e) => {
+    return getCommodityLatest(client);
+  });
+
+  ipcMain.handle('argus:commodities:returns', async (_e, params) => {
+    return getCommodityReturns(client, params.ticker, params);
+  });
+
+  ipcMain.handle('argus:commodities:tickers', async (_e) => {
+    return getCommodityTickers(client);
+  });
+
+  ipcMain.handle('argus:commodities:brent-wti', async (_e, params) => {
+    return getBrentWTISpread(client, params);
+  });
+
+  ipcMain.handle('argus:commodities:petroleum-weekly', async (_e, params) => {
+    return getPetroleumWeekly(client, params);
+  });
+
+  ipcMain.handle('argus:commodities:petroleum-stocks-5yr', async (_e) => {
+    return getPetroleumStocksVs5Yr(client);
+  });
+
+  ipcMain.handle('argus:commodities:opec', async (_e, params) => {
+    return getOPECShare(client, params);
+  });
+
+  ipcMain.handle('argus:commodities:gulf-dep', async (_e, params) => {
+    return getPersianGulfDependency(client, params);
+  });
+
+  ipcMain.handle('argus:commodities:ohlcv-interval', async (_e, params) => {
+    return getCommodityOHLCVInterval(client, params.ticker, params.interval, params);
+  });
+
+  ipcMain.handle('argus:commodities:latest-returns', async (_e) => {
+    return getCommodityLatestReturns(client);
+  });
+
+  ipcMain.handle('argus:commodities:correlation', async (_e, params) => {
+    return getCommodityCorrelationMatrix(client, params?.tickers, params?.days);
+  });
+
+  ipcMain.handle('argus:commodities:cross-asset-correlation', async (_e, params) => {
+    return getCrossAssetCorrelation(
+      client,
+      params.commodityTickers,
+      params.equityTickers,
+      params.days,
+    );
+  });
+
+  ipcMain.handle('argus:commodities:rolling-correlation', async (_e, params) => {
+    return getRollingCorrelation(
+      client,
+      params.tickerA,
+      params.tickerB,
+      params.windowDays,
+      params.lookbackDays,
+    );
+  });
+
+  ipcMain.handle('argus:commodities:movers', async (_e, params) => {
+    return getCommodityMovers(client, params?.limit);
+  });
+
+  ipcMain.handle('argus:commodities:volatility', async (_e, params) => {
+    return getCommodityVolatility(client, params?.days);
+  });
+
+  ipcMain.handle('argus:commodities:spreads', async (_e, params) => {
+    return getCommoditySpreads(client, params?.days);
+  });
+
+  ipcMain.handle('argus:commodities:seasonality', async (_e, params) => {
+    return getCommoditySeasonality(client, params.ticker, params.years);
+  });
+
+  ipcMain.handle('argus:commodities:ratios', async (_e, params) => {
+    return getCommodityRatios(client, params?.lookbackDays);
   });
 }

@@ -1,0 +1,121 @@
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&family=Fraunces:wght@300;600&display=swap');
+@import "tailwindcss";
+
+@theme {
+  /* ── Surfaces (4 tiers) ────────────────────────── */
+  --color-surface-primary: #0a0b0e;
+  --color-surface-secondary: #111318;
+  --color-surface-tertiary: #181b22;
+  --color-surface-hover: #1e2230;
+
+  /* ── Borders (2 tiers) ─────────────────────────── */
+  --color-border-default: #252a36;
+  --color-border-subtle: #1c2028;
+
+  /* ── Text (3 tiers) ────────────────────────────── */
+  --color-text-primary: #e8eaf0;
+  --color-text-secondary: #8b90a0;
+  --color-text-muted: #7b8194;
+
+  /* ── Accent ────────────────────────────────────── */
+  --color-accent: #5b8cff;
+  --color-accent-dim: #3d6ae0;
+  --color-accent-glow: oklch(61.48% 0.1568 262.76 / 0.08);
+
+  /* ── Semantic ──────────────────────────────────── */
+  --color-positive: #34d399;
+  --color-positive-dim: oklch(76.67% 0.1294 166.11 / 0.12);
+  --color-negative: #f87171;
+  --color-negative-dim: oklch(70.42% 0.1573 22.22 / 0.12);
+  --color-warning: #fbbf24;
+
+  /* ── Chart palette (8 colors) ──────────────────── */
+  --color-chart-1: #5b8cff;
+  --color-chart-2: #a78bfa;
+  --color-chart-3: #34d399;
+  --color-chart-4: #fbbf24;
+  --color-chart-5: #f87171;
+  --color-chart-6: #fb923c;
+  --color-chart-7: #38bdf8;
+  --color-chart-8: #e879f9;
+
+  /* ── Heatmap scale (7 stops) ───────────────────── */
+  --color-heat-neg-strong: #dc2626;
+  --color-heat-neg: #ef4444;
+  --color-heat-neg-light: #f87171;
+  --color-heat-neutral: #374151;
+  --color-heat-pos-light: #34d399;
+  --color-heat-pos: #10b981;
+  --color-heat-pos-strong: #059669;
+
+  /* ── Sector identity ───────────────────────────── */
+  --color-sector-tech: #5b8cff;
+  --color-sector-finance: #a78bfa;
+  --color-sector-energy: #fb923c;
+  --color-sector-pharma: #34d399;
+  --color-sector-retail: #fbbf24;
+  --color-sector-utilities: #38bdf8;
+  --color-sector-services: #e879f9;
+  --color-sector-food: #f97316;
+  --color-sector-other: #6b7280;
+
+  /* ── Typography ────────────────────────────────── */
+  --font-sans: 'DM Sans', system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', monospace;
+  --font-display: 'Fraunces', serif;
+
+  /* ── Border radius ─────────────────────────────── */
+  --radius-xs: 3px;
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --radius-xl: 12px;
+  --radius-pill: 20px;
+}
+
+/* ── Global reset ────────────────────────────────── */
+html,
+body,
+#root {
+  height: 100%;
+  overflow: hidden;
+}
+
+body {
+  background: var(--color-surface-primary);
+  color: var(--color-text-secondary);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* ── Scrollbars ──────────────────────────────────── */
+::-webkit-scrollbar {
+  width: 5px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--color-border-default);
+  border-radius: 3px;
+}
+
+/* ── Selection ───────────────────────────────────── */
+::selection {
+  background: var(--color-accent-glow);
+  color: var(--color-text-primary);
+}
+
+/* ── Focus ───────────────────────────────────────── */
+:focus-visible {
+  outline: 1px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+/* ── Electron drag region ────────────────────────── */
+.titlebar-drag {
+  -webkit-app-region: drag;
+}
+.titlebar-no-drag {
+  -webkit-app-region: no-drag;
+}

@@ -1,174 +1,146 @@
-import { useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
+import {
+  LayoutDashboard,
+  TableProperties,
+  Layers,
+  BarChart3,
+  Globe,
+  Zap,
+  LineChart,
+  Search,
+} from 'lucide-react';
+import { cn } from '@/lib/utils';
+import { Separator } from '@/components/ui/separator';
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+  TooltipProvider,
+} from '@/components/ui/tooltip';
+
+const ICON_MAP = {
+  LayoutDashboard,
+  TableProperties,
+  Layers,
+  BarChart3,
+  Globe,
+  Zap,
+  LineChart,
+} as const;
 
 interface NavItem {
   path: string;
   label: string;
-  /** SVG path data for stroke-only icon (24x24 viewbox) */
-  icon: string;
+  icon: keyof typeof ICON_MAP;
+  shortcut?: string;
+  dynamic?: boolean;
 }
 
-const NAV_ITEMS: NavItem[] = [
+const NAV_GROUPS: { label: string; items: NavItem[] }[] = [
   {
-    path: '/',
-    label: 'Dashboard',
-    icon: 'M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z M9 22V12h6v10',
+    label: 'Markets',
+    items: [
+      { path: '/', label: 'Dashboard', icon: 'LayoutDashboard', shortcut: '⌘1' },
+      { path: '/screener', label: 'Screener', icon: 'TableProperties', shortcut: '⌘2' },
+    ],
   },
   {
-    path: '/screener',
-    label: 'Screener',
-    icon: 'M3 6h18 M3 12h18 M3 18h18 M8 6v12 M16 6v12',
+    label: 'Analysis',
+    items: [
+      { path: '/options/SPY', label: 'Options', icon: 'Layers', shortcut: '⌘3', dynamic: true },
+      { path: '/compare', label: 'Compare', icon: 'BarChart3', shortcut: '⌘4' },
+    ],
   },
   {
-    path: '/options/SPY',
-    label: 'Options',
-    icon: 'M12 2L2 7l10 5 10-5-10-5z M2 17l10 5 10-5 M2 12l10 5 10-5',
-  },
-  {
-    path: '/macro',
     label: 'Macro',
-    icon: 'M2 20h20 M5 20V10 M9 20V4 M13 20V14 M17 20V8 M21 20V2',
-  },
-  {
-    path: '/compare',
-    label: 'Compare',
-    icon: 'M18 20V10 M12 20V4 M6 20V14',
-  },
-  {
-    path: '/signals',
-    label: 'Signals',
-    icon: 'M13 2L3 14h9l-1 8 10-12h-9l1-8',
+    items: [
+      { path: '/macro', label: 'Macro', icon: 'Globe', shortcut: '⌘5' },
+      { path: '/commodities', label: 'Commodities', icon: 'LineChart', shortcut: '⌘6' },
+      { path: '/signals', label: 'Signals', icon: 'Zap', shortcut: '⌘7' },
+    ],
   },
 ];
 
-export function Sidebar() {
+interface SidebarProps {
+  onCommandOpen?: () => void;
+}
+
+export function Sidebar({ onCommandOpen }: SidebarProps) {
   const navigate = useNavigate();
   const location = useLocation();
-  const [tickerInput, setTickerInput] = useState('');
-  const [showTickerInput, setShowTickerInput] = useState(false);
 
-  function goToTicker() {
-    const t = tickerInput.trim().toUpperCase();
-    if (t) { navigate(`/ticker/${t}`); setTickerInput(''); setShowTickerInput(false); }
+  function isActive(path: string): boolean {
+    if (path === '/') return location.pathname === '/';
+    return location.pathname.startsWith(path.split('/').slice(0, 2).join('/'));
   }
 
   return (
-    <nav style={{
-      width: 56,
-      height: '100%',
-      background: 'var(--bg-secondary)',
-      borderRight: '1px solid var(--border-subtle)',
-      display: 'flex',
-      flexDirection: 'column',
-      alignItems: 'center',
-      paddingTop: 48,
-      gap: 4,
-      position: 'relative',
-    }}>
-      {/* Logo mark — below macOS traffic lights */}
-      <div style={{
-        width: 28,
-        height: 28,
-        borderRadius: 'var(--radius-md)',
-        background: 'var(--accent-glow)',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        marginBottom: 12,
-        color: 'var(--accent)',
-        fontFamily: 'var(--font-display)',
-        fontWeight: 600,
-        fontSize: 14,
-      }}>
-        A
-      </div>
+    <TooltipProvider delayDuration={300}>
+      <nav className="flex h-full w-14 flex-col items-center bg-surface-secondary border-r border-border-subtle pt-12 pb-3 gap-1">
+        {/* Logo */}
+        <div className="mb-3 flex h-7 w-7 items-center justify-center rounded-md bg-accent-glow font-display text-[14px] font-semibold text-accent">
+          A
+        </div>
 
-      {/* Ticker quick-nav */}
-      <div style={{ position: 'relative', marginBottom: 4 }}>
-        <button
-          onClick={() => setShowTickerInput((v) => !v)}
-          title="Go to ticker"
-          style={{
-            width: 36, height: 36, borderRadius: 'var(--radius-md)', border: 'none',
-            background: showTickerInput ? 'rgba(232, 121, 249, 0.08)' : 'transparent',
-            cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center',
-            transition: 'background 0.12s ease',
-          }}
-          onMouseEnter={(e) => { if (!showTickerInput) e.currentTarget.style.background = 'var(--bg-hover)'; }}
-          onMouseLeave={(e) => { if (!showTickerInput) e.currentTarget.style.background = 'transparent'; }}
-        >
-          <svg width={18} height={18} viewBox="0 0 24 24" fill="none" stroke={showTickerInput ? 'var(--chart-8)' : 'var(--text-muted)'} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round">
-            <path d="M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16z M21 21l-4.35-4.35" />
-          </svg>
-        </button>
-        {showTickerInput && (
-          <div style={{
-            position: 'absolute', left: 48, top: 0, zIndex: 200,
-            background: 'var(--bg-secondary)', border: '1px solid var(--chart-8)',
-            borderRadius: 'var(--radius-lg)', padding: '4px 8px',
-            display: 'flex', alignItems: 'center', gap: 4,
-          }}>
-            <input
-              autoFocus
-              value={tickerInput}
-              onChange={(e) => setTickerInput(e.target.value.toUpperCase())}
-              onKeyDown={(e) => { if (e.key === 'Enter') goToTicker(); if (e.key === 'Escape') setShowTickerInput(false); }}
-              onBlur={() => setTimeout(() => setShowTickerInput(false), 150)}
-              placeholder="AAPL"
-              style={{
-                background: 'transparent', border: 'none', outline: 'none',
-                color: 'var(--text-primary)', fontFamily: 'var(--font-mono)',
-                fontSize: 13, width: 70,
-              }}
-            />
-          </div>
-        )}
-      </div>
-
-      {NAV_ITEMS.map((item) => {
-        const isActive = location.pathname === item.path
-          || (item.path !== '/' && location.pathname.startsWith(item.path.split('/').slice(0, 2).join('/')));
-
-        return (
-          <button
-            key={item.path}
-            onClick={() => navigate(item.path)}
-            title={item.label}
-            style={{
-              width: 36,
-              height: 36,
-              borderRadius: 'var(--radius-md)',
-              border: 'none',
-              background: isActive ? 'rgba(232, 121, 249, 0.08)' : 'transparent',
-              borderLeft: isActive ? '3px solid var(--chart-8)' : '3px solid transparent',
-              cursor: 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              transition: 'background 0.12s ease, border-color 0.12s ease',
-            }}
-            onMouseEnter={(e) => {
-              if (!isActive) e.currentTarget.style.background = 'var(--bg-hover)';
-            }}
-            onMouseLeave={(e) => {
-              if (!isActive) e.currentTarget.style.background = 'transparent';
-            }}
-          >
-            <svg
-              width={18}
-              height={18}
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke={isActive ? 'var(--chart-8)' : 'var(--text-muted)'}
-              strokeWidth={1.8}
-              strokeLinecap="round"
-              strokeLinejoin="round"
+        {/* Command palette trigger */}
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <button
+              onClick={onCommandOpen}
+              aria-label="Open command palette"
+              className="flex h-9 w-9 items-center justify-center rounded-md text-text-muted hover:bg-surface-hover hover:text-text-secondary transition-colors duration-[120ms] cursor-pointer"
             >
-              <path d={item.icon} />
-            </svg>
-          </button>
-        );
-      })}
-    </nav>
+              <Search size={18} strokeWidth={1.8} />
+            </button>
+          </TooltipTrigger>
+          <TooltipContent side="right">
+            <span>Search</span>
+            <span className="ml-2 text-text-muted">⌘K</span>
+          </TooltipContent>
+        </Tooltip>
+
+        <Separator className="my-1 w-6" />
+
+        {/* Nav groups */}
+        {NAV_GROUPS.map((group, gi) => (
+          <div key={group.label} className="flex flex-col items-center gap-1">
+            {gi > 0 && <Separator className="my-1 w-6" />}
+            {group.items.map((item) => {
+              const Icon = ICON_MAP[item.icon];
+              // For dynamic items (Options), use the current underlying if on that page
+              const resolvedPath = item.dynamic && location.pathname.startsWith('/options')
+                ? location.pathname
+                : item.path;
+              const active = isActive(item.dynamic ? '/options' : item.path);
+
+              return (
+                <Tooltip key={item.path}>
+                  <TooltipTrigger asChild>
+                    <button
+                      onClick={() => navigate(resolvedPath)}
+                      aria-label={item.label}
+                      className={cn(
+                        'flex h-9 w-9 items-center justify-center rounded-md transition-colors duration-[120ms] cursor-pointer',
+                        active
+                          ? 'bg-chart-8/8 text-chart-8 border-l-[3px] border-chart-8'
+                          : 'text-text-muted hover:bg-surface-hover hover:text-text-secondary border-l-[3px] border-transparent',
+                      )}
+                    >
+                      <Icon size={18} strokeWidth={1.8} />
+                    </button>
+                  </TooltipTrigger>
+                  <TooltipContent side="right">
+                    <span>{item.label}</span>
+                    {item.shortcut && (
+                      <span className="ml-2 text-text-muted">{item.shortcut}</span>
+                    )}
+                  </TooltipContent>
+                </Tooltip>
+              );
+            })}
+          </div>
+        ))}
+      </nav>
+    </TooltipProvider>
   );
 }

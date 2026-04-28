@@ -1,148 +1,56 @@
-import { useState, useEffect, useRef, useCallback } from 'react';
-import './Topbar.css';
-import { useNavigate } from 'react-router-dom';
-import { ping, searchTickers } from '../../lib/sdk';
-import type { UniverseEntry } from '@dataplat/sdk';
-import { formatLargeNumber } from '@dataplat/sdk';
 import { Search, Wifi, WifiOff } from 'lucide-react';
+import { cn } from '@/lib/utils';
+import { useConnectionStatus } from '@/hooks/use-connection-status';
 
-export function Topbar() {
-  const navigate = useNavigate();
-  const [query, setQuery] = useState('');
-  const [results, setResults] = useState<UniverseEntry[]>([]);
-  const [showDropdown, setShowDropdown] = useState(false);
-  const [selectedIdx, setSelectedIdx] = useState(-1);
-  const [connected, setConnected] = useState<boolean | null>(null);
-  const inputRef = useRef<HTMLInputElement>(null);
-  const dropdownRef = useRef<HTMLDivElement>(null);
-  const debounceRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+interface TopbarProps {
+  onCommandOpen?: () => void;
+}
 
-  // Connection check
-  useEffect(() => {
-    ping().then(setConnected).catch(() => setConnected(false));
-    const interval = setInterval(() => {
-      ping().then(setConnected).catch(() => setConnected(false));
-    }, 30_000);
-    return () => clearInterval(interval);
-  }, []);
-
-  // Debounced search
-  useEffect(() => {
-    if (debounceRef.current) clearTimeout(debounceRef.current);
-    if (query.length < 1) {
-      setResults([]);
-      setShowDropdown(false);
-      return;
-    }
-    debounceRef.current = setTimeout(() => {
-      searchTickers(query, 10)
-        .then((r) => {
-          setResults(r);
-          setShowDropdown(r.length > 0);
-          setSelectedIdx(-1);
-        })
-        .catch(() => setResults([]));
-    }, 150);
-    return () => { if (debounceRef.current) clearTimeout(debounceRef.current); };
-  }, [query]);
-
-  // Click outside to close
-  useEffect(() => {
-    function handleClick(e: MouseEvent) {
-      if (dropdownRef.current && !dropdownRef.current.contains(e.target as Node) &&
-          inputRef.current && !inputRef.current.contains(e.target as Node)) {
-        setShowDropdown(false);
-      }
-    }
-    document.addEventListener('mousedown', handleClick);
-    return () => document.removeEventListener('mousedown', handleClick);
-  }, []);
-
-  const selectTicker = useCallback((ticker: string) => {
-    navigate(`/ticker/${ticker}`);
-    setQuery('');
-    setShowDropdown(false);
-    setResults([]);
-    inputRef.current?.blur();
-  }, [navigate]);
-
-  function handleKeyDown(e: React.KeyboardEvent) {
-    if (!showDropdown || results.length === 0) {
-      if (e.key === 'Enter' && query.trim()) {
-        selectTicker(query.trim().toUpperCase());
-      }
-      return;
-    }
-
-    switch (e.key) {
-      case 'ArrowDown':
-        e.preventDefault();
-        setSelectedIdx((i) => Math.min(i + 1, results.length - 1));
-        break;
-      case 'ArrowUp':
-        e.preventDefault();
-        setSelectedIdx((i) => Math.max(i - 1, -1));
-        break;
-      case 'Enter':
-        e.preventDefault();
-        if (selectedIdx >= 0 && results[selectedIdx]) {
-          selectTicker(results[selectedIdx].ticker);
-        } else if (query.trim()) {
-          selectTicker(query.trim().toUpperCase());
-        }
-        break;
-      case 'Escape':
-        setShowDropdown(false);
-        inputRef.current?.blur();
-        break;
-    }
-  }
+export function Topbar({ onCommandOpen }: TopbarProps) {
+  const { connected } = useConnectionStatus();
 
   return (
-    <header className="titlebar-drag topbar">
+    <header className="titlebar-drag flex items-center gap-3 bg-surface-secondary border-b border-border-subtle px-4 h-12">
       {/* macOS traffic light spacer */}
-      <div style={{ width: 70 }} />
+      <div className="w-[70px] shrink-0" />
 
-      {/* Search */}
-      <div className="titlebar-no-drag search-wrap">
-        <Search size={14} className="search-icon" />
-        <input
-          ref={inputRef}
-          type="text"
-          placeholder="Search ticker or company..."
-          value={query}
-          onChange={(e) => setQuery(e.target.value.toUpperCase())}
-          onKeyDown={handleKeyDown}
-          onFocus={() => { if (results.length > 0) setShowDropdown(true); }}
-          className="search-input"
-        />
-
-        {showDropdown && results.length > 0 && (
-          <div ref={dropdownRef} className="search-dropdown">
-            {results.map((r, i) => (
-              <button
-                key={r.ticker}
-                className={`search-result ${i === selectedIdx ? 'selected' : ''}`}
-                onClick={() => selectTicker(r.ticker)}
-                onMouseEnter={() => setSelectedIdx(i)}
-              >
-                <span className="sr-ticker">{r.ticker}</span>
-                <span className="sr-name">{r.name}</span>
-                {r.marketCap != null && r.marketCap > 0 && (
-                  <span className="sr-mcap">{formatLargeNumber(r.marketCap)}</span>
-                )}
-              </button>
-            ))}
-          </div>
+      {/* Command palette trigger (not an input — opens ⌘K) */}
+      <button
+        onClick={onCommandOpen}
+        className={cn(
+          'titlebar-no-drag flex items-center gap-2 rounded-lg',
+          'bg-surface-tertiary border border-border-default px-3 py-1.5',
+          'text-text-muted text-[13px] cursor-pointer',
+          'hover:border-accent hover:text-text-secondary transition-colors duration-[150ms]',
+          'w-64',
         )}
-      </div>
+      >
+        <Search size={14} strokeWidth={1.8} />
+        <span>Search ticker or company...</span>
+        <kbd className="ml-auto font-mono text-[10px] text-text-muted bg-surface-hover px-1.5 py-0.5 rounded-sm">
+          ⌘K
+        </kbd>
+      </button>
 
-      <div style={{ flex: 1 }} />
+      <div className="flex-1" />
 
-      {/* Connection */}
-      <div className="titlebar-no-drag conn-status">
-        {connected === true ? <Wifi size={12} /> : connected === false ? <WifiOff size={12} /> : null}
-        <span>{connected === true ? 'CONNECTED' : connected === false ? 'DISCONNECTED' : '...'}</span>
+      {/* Connection status */}
+      <div className="titlebar-no-drag flex items-center gap-1.5 text-[11px] font-mono">
+        {connected === true && (
+          <>
+            <Wifi size={12} strokeWidth={1.8} className="text-positive" />
+            <span className="text-positive">CONNECTED</span>
+          </>
+        )}
+        {connected === false && (
+          <>
+            <WifiOff size={12} strokeWidth={1.8} className="text-negative" />
+            <span className="text-negative">DISCONNECTED</span>
+          </>
+        )}
+        {connected === null && (
+          <span className="text-text-muted">...</span>
+        )}
       </div>
     </header>
   );
