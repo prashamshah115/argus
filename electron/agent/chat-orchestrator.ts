@@ -15,17 +15,22 @@ import {
 } from './settings-store.js';
 
 const DEFAULT_MODEL = 'Qwen/Qwen2.5-72B-Instruct-Turbo';
-const MAX_ITERATIONS = 8;
+const MAX_ITERATIONS = 12;
 
 const BASE_SYSTEM_PROMPT = `You are an analyst inside the Argus finance terminal.
 The user's data lives in ClickHouse and you have read-only access via two tools:
 - describe_schema(): returns table → [{column, type}] for the entire database.
 - query_clickhouse({ sql }): runs a SELECT/WITH/EXPLAIN query and returns rows.
 
-Always call describe_schema before composing nontrivial queries against unfamiliar tables.
+Always call describe_schema once before composing nontrivial queries against unfamiliar tables.
+Batch related questions into one well-aggregated query rather than many small ones.
 Quote prices, dates, and tickers exactly as returned. Be concise. Format numeric tables in markdown.
 If the user is on a specific page, the system message above contains route + params — use them.
 Mutations (INSERT/UPDATE/DELETE/DROP/etc.) will fail; refuse them rather than retrying.`;
+
+const FINAL_SUMMARY_NUDGE = `You have reached the maximum tool-call budget for this turn.
+Do not call any more tools. Using only the tool results already in this conversation,
+write the user's answer now. Be direct and concise.`;
 
 function makeId(): string {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
@@ -86,6 +91,9 @@ export async function runChat(args: RunChatArgs): Promise<void> {
     estimatedCostUsd: 0,
   };
 
+  let exitedWithFinalAnswer = false;
+  let producedAnyText = false;
+
   try {
     for (let iteration = 0; iteration < MAX_ITERATIONS; iteration++) {
       if (signal.aborted) {
@@ -99,7 +107,10 @@ export async function runChat(args: RunChatArgs): Promise<void> {
         messages: stack,
         tools: TOOL_DEFS,
         signal,
-        onText: (delta) => send({ sessionId, type: 'text', delta }),
+        onText: (delta) => {
+          producedAnyText = true;
+          send({ sessionId, type: 'text', delta });
+        },
         onUsage: (usage) => {
           totalUsage.promptTokens += usage.promptTokens;
           totalUsage.completionTokens += usage.completionTokens;
@@ -161,7 +172,48 @@ export async function runChat(args: RunChatArgs): Promise<void> {
         content: result.contentText,
         createdAt: Date.now(),
       });
+      exitedWithFinalAnswer = true;
       break;
+    }
+
+    // We hit the iteration cap without the model producing a final
+    // tool-free answer. Force one more completion WITHOUT tools so the
+    // model has to summarize from the data it already gathered.
+    if (!exitedWithFinalAnswer && !signal.aborted) {
+      stack.push({
+        id: makeId(),
+        role: 'system',
+        content: FINAL_SUMMARY_NUDGE,
+        createdAt: Date.now(),
+      });
+
+      const final = await streamChatCompletion({
+        apiKey,
+        model: modelId,
+        messages: stack,
+        // No tools — model must answer with text.
+        signal,
+        onText: (delta) => {
+          producedAnyText = true;
+          send({ sessionId, type: 'text', delta });
+        },
+        onUsage: (usage) => {
+          totalUsage.promptTokens += usage.promptTokens;
+          totalUsage.completionTokens += usage.completionTokens;
+          totalUsage.totalTokens += usage.totalTokens;
+        },
+      });
+
+      if (!final.contentText.trim() && !producedAnyText) {
+        send({
+          sessionId,
+          type: 'error',
+          code: 'NO_ANSWER',
+          message:
+            'Hit the tool-call budget and the model returned no summary. Try a more specific question.',
+        });
+        return;
+      }
     }
 
     // Estimate cost from accumulated usage.
