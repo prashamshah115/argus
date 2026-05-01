@@ -9,8 +9,8 @@
     "target": "ES2022",
     "module": "ES2022",
     "outDir": "dist-electron",
-    "rootDir": "electron"
+    "rootDir": "."
   },
-  "include": ["electron"],
+  "include": ["electron", "src/types/agent.ts"],
   "exclude": ["node_modules"]
 }
