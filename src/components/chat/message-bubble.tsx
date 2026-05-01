@@ -2,7 +2,7 @@ import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { cn } from '@/lib/utils';
 import type { ChatMessage } from '@/types/agent';
-import { ToolCallBubble } from './tool-call-bubble';
+import { ToolCallsGroup } from './tool-calls-group';
 
 interface MessageBubbleProps {
   message: ChatMessage;
@@ -97,11 +97,10 @@ export function MessageBubble({ message, toolResults, streaming = false }: Messa
         </div>
       )}
       {hasTools && (
-        <div className="flex flex-col gap-1">
-          {message.toolCalls!.map((tc) => (
-            <ToolCallBubble key={tc.id} toolCall={tc} result={toolResults?.get(tc.id)} />
-          ))}
-        </div>
+        <ToolCallsGroup
+          toolCalls={message.toolCalls!}
+          toolResults={toolResults ?? new Map()}
+        />
       )}
     </div>
   );
