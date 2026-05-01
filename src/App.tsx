@@ -9,6 +9,7 @@ import { MacroPage } from './pages/macro/page';
 import { ComparePage } from './pages/compare/page';
 import { SignalsPage } from './pages/signals/page';
 import { RotationPage } from './pages/rotation/page';
+import { ChatPage } from './pages/chat/page';
 import { Skeleton } from './components/ui/skeleton';
 
 const CommoditiesPage = lazy(() => import('./pages/commodities/page').then(m => ({ default: m.CommoditiesPage })));
@@ -52,6 +53,7 @@ export function App() {
         <Route path="/compare" element={<ComparePage />} />
         <Route path="/signals" element={<SignalsPage />} />
         <Route path="/rotation" element={<RotationPage />} />
+        <Route path="/chat" element={<ChatPage />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </AppShell>

@@ -1,16 +1,30 @@
-import { useState, useCallback, useMemo } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Sidebar } from './sidebar';
 import { Topbar } from './topbar';
 import { CommandPalette } from '@/components/command-palette';
+import { ChatDock } from '@/components/chat/chat-dock';
+import { SettingsModal } from '@/components/settings/settings-modal';
+import { ChatProvider, useChatContext } from '@/contexts/chat-context';
+import { SettingsTriggerProvider } from '@/contexts/settings-trigger-context';
 import { useKeyboard } from '@/hooks/use-keyboard';
 
 interface AppShellProps {
   children: React.ReactNode;
 }
 
-export function AppShell({ children }: AppShellProps) {
+interface InnerProps {
+  children: React.ReactNode;
+  onOpenSettings: () => void;
+}
+
+/**
+ * Inner shell — lives inside ChatProvider so it can read chat state
+ * (panelOpen + togglePanel) for shortcuts and the topbar toggle.
+ */
+function AppShellInner({ children, onOpenSettings }: InnerProps) {
   const navigate = useNavigate();
+  const chat = useChatContext();
   const [commandOpen, setCommandOpen] = useState(false);
 
   const openCommand = useCallback(() => setCommandOpen(true), []);
@@ -26,8 +40,11 @@ export function AppShell({ children }: AppShellProps) {
       { key: '6', meta: true, handler: () => navigate('/commodities') },
       { key: '7', meta: true, handler: () => navigate('/signals') },
       { key: '8', meta: true, handler: () => navigate('/rotation') },
+      { key: '0', meta: true, handler: () => navigate('/chat') },
+      { key: '.', meta: true, handler: () => chat.togglePanel() },
+      { key: ',', meta: true, handler: onOpenSettings },
     ],
-    [navigate],
+    [navigate, chat, onOpenSettings],
   );
 
   useKeyboard(shortcuts);
@@ -36,19 +53,34 @@ export function AppShell({ children }: AppShellProps) {
     <div className="grid h-screen grid-cols-[56px_1fr] grid-rows-[48px_1fr] bg-surface-primary">
       {/* Sidebar — spans full height */}
       <div className="row-span-full">
-        <Sidebar onCommandOpen={openCommand} />
+        <Sidebar onCommandOpen={openCommand} onOpenSettings={onOpenSettings} />
       </div>
 
       {/* Topbar */}
       <Topbar onCommandOpen={openCommand} />
 
       {/* Main content */}
-      <main className="overflow-hidden bg-surface-primary">
-        {children}
-      </main>
+      <main className="overflow-hidden bg-surface-primary">{children}</main>
 
       {/* Command palette */}
       <CommandPalette open={commandOpen} onOpenChange={setCommandOpen} />
+
+      {/* AI Agent dock */}
+      <ChatDock onOpenSettings={onOpenSettings} />
     </div>
+  );
+}
+
+export function AppShell({ children }: AppShellProps) {
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const onOpenSettings = useCallback(() => setSettingsOpen(true), []);
+
+  return (
+    <ChatProvider>
+      <SettingsTriggerProvider open={onOpenSettings}>
+        <AppShellInner onOpenSettings={onOpenSettings}>{children}</AppShellInner>
+        <SettingsModal open={settingsOpen} onOpenChange={setSettingsOpen} />
+      </SettingsTriggerProvider>
+    </ChatProvider>
   );
 }

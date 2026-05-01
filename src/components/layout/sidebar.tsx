@@ -9,6 +9,8 @@ import {
   LineChart,
   Search,
   Compass,
+  MessageSquare,
+  Settings as SettingsIcon,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Separator } from '@/components/ui/separator';
@@ -28,6 +30,7 @@ const ICON_MAP = {
   Zap,
   LineChart,
   Compass,
+  MessageSquare,
 } as const;
 
 interface NavItem {
@@ -62,13 +65,20 @@ const NAV_GROUPS: { label: string; items: NavItem[] }[] = [
       { path: '/rotation', label: 'Rotation', icon: 'Compass', shortcut: '⌘8' },
     ],
   },
+  {
+    label: 'Assistant',
+    items: [
+      { path: '/chat', label: 'Chat', icon: 'MessageSquare', shortcut: '⌘0' },
+    ],
+  },
 ];
 
 interface SidebarProps {
   onCommandOpen?: () => void;
+  onOpenSettings?: () => void;
 }
 
-export function Sidebar({ onCommandOpen }: SidebarProps) {
+export function Sidebar({ onCommandOpen, onOpenSettings }: SidebarProps) {
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -143,6 +153,28 @@ export function Sidebar({ onCommandOpen }: SidebarProps) {
             })}
           </div>
         ))}
+
+        {/* Settings gear pinned to the bottom */}
+        {onOpenSettings && (
+          <>
+            <div className="flex-1" />
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <button
+                  onClick={onOpenSettings}
+                  aria-label="Settings"
+                  className="flex h-9 w-9 items-center justify-center rounded-md text-text-muted hover:bg-surface-hover hover:text-text-secondary transition-colors duration-[120ms] cursor-pointer"
+                >
+                  <SettingsIcon size={18} strokeWidth={1.8} />
+                </button>
+              </TooltipTrigger>
+              <TooltipContent side="right">
+                <span>Settings</span>
+                <span className="ml-2 text-text-muted">⌘,</span>
+              </TooltipContent>
+            </Tooltip>
+          </>
+        )}
       </nav>
     </TooltipProvider>
   );
