@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { MessageBubble } from './message-bubble';
+import { ToolCallsGroup } from './tool-calls-group';
 import { cn } from '@/lib/utils';
-import type { ChatMessage } from '@/types/agent';
+import type { ChatMessage, ToolCall } from '@/types/agent';
 
 interface MessageListProps {
   messages: ChatMessage[];
@@ -9,10 +10,52 @@ interface MessageListProps {
   variant?: 'dock' | 'page';
 }
 
+type RenderItem =
+  | { kind: 'message'; message: ChatMessage; isLast: boolean }
+  | { kind: 'tool_run'; toolCalls: ToolCall[]; key: string };
+
+/**
+ * Group consecutive empty-content assistant messages whose only payload is
+ * tool calls into a single visual cluster. The model often fires one tool per
+ * iteration; without grouping the chat fills with N separate bubbles.
+ */
+function buildRenderItems(visible: ChatMessage[]): RenderItem[] {
+  const out: RenderItem[] = [];
+  let buffer: ToolCall[] = [];
+  let bufferKey = '';
+
+  const flush = () => {
+    if (buffer.length === 0) return;
+    out.push({ kind: 'tool_run', toolCalls: buffer, key: `tools_${bufferKey}` });
+    buffer = [];
+    bufferKey = '';
+  };
+
+  for (let i = 0; i < visible.length; i++) {
+    const m = visible[i]!;
+    const isToolOnly =
+      m.role === 'assistant' &&
+      m.content.trim() === '' &&
+      (m.toolCalls?.length ?? 0) > 0;
+
+    if (isToolOnly) {
+      if (buffer.length === 0) bufferKey = m.id;
+      for (const tc of m.toolCalls!) buffer.push(tc);
+      continue;
+    }
+
+    flush();
+    out.push({ kind: 'message', message: m, isLast: i === visible.length - 1 });
+  }
+
+  flush();
+  return out;
+}
+
 export function MessageList({ messages, streaming, variant = 'dock' }: MessageListProps) {
   const ref = useRef<HTMLDivElement | null>(null);
 
-  // Map tool result messages by their toolCallId so MessageBubble can show them inline.
+  // Map tool result messages by their toolCallId so child bubbles can show them.
   const toolResults = useMemo(() => {
     const map = new Map<string, ChatMessage>();
     for (const m of messages) {
@@ -30,8 +73,14 @@ export function MessageList({ messages, streaming, variant = 'dock' }: MessageLi
     el.scrollTop = el.scrollHeight;
   }, [messages, streaming]);
 
-  // Render only user + assistant messages directly; tool results pair to bubbles.
-  const visible = messages.filter((m) => m.role === 'user' || m.role === 'assistant');
+  // Render only user + assistant messages directly; tool-result rows are paired
+  // into the bubbles that emitted them.
+  const visible = useMemo(
+    () => messages.filter((m) => m.role === 'user' || m.role === 'assistant'),
+    [messages],
+  );
+
+  const items = useMemo(() => buildRenderItems(visible), [visible]);
 
   return (
     <div ref={ref} className="flex-1 overflow-y-auto">
@@ -58,14 +107,22 @@ export function MessageList({ messages, streaming, variant = 'dock' }: MessageLi
           </div>
         )}
 
-        {visible.map((m, i) => {
-          const isLast = i === visible.length - 1;
+        {items.map((item) => {
+          if (item.kind === 'tool_run') {
+            return (
+              <ToolCallsGroup
+                key={item.key}
+                toolCalls={item.toolCalls}
+                toolResults={toolResults}
+              />
+            );
+          }
           return (
             <MessageBubble
-              key={m.id}
-              message={m}
+              key={item.message.id}
+              message={item.message}
               toolResults={toolResults}
-              streaming={streaming && isLast && m.role === 'assistant'}
+              streaming={streaming && item.isLast && item.message.role === 'assistant'}
             />
           );
         })}
