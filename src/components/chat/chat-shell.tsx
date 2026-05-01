@@ -20,19 +20,9 @@ export function ChatShell({ variant, onOpenSettings, onClose }: ChatShellProps) 
   const noKey = !(settings?.hasApiKey ?? false);
 
   return (
-    <div
-      className={cn(
-        'flex h-full flex-col bg-surface-primary',
-        variant === 'page' && 'border border-border-subtle rounded-xl overflow-hidden',
-      )}
-    >
+    <div className="flex h-full flex-col bg-surface-primary">
       {/* Header */}
-      <div
-        className={cn(
-          'flex items-center gap-2 border-b border-border-subtle bg-surface-secondary px-3',
-          variant === 'dock' ? 'h-12' : 'h-12',
-        )}
-      >
+      <div className="flex h-12 shrink-0 items-center gap-2 border-b border-border-subtle bg-surface-secondary px-3">
         <span className="text-[10px] uppercase tracking-[0.08em] text-text-muted font-semibold">
           ASSISTANT
         </span>
@@ -101,11 +91,16 @@ export function ChatShell({ variant, onOpenSettings, onClose }: ChatShellProps) 
           </div>
         </div>
       ) : (
-        <MessageList messages={chat.messages} streaming={chat.streaming} />
+        <MessageList
+          messages={chat.messages}
+          streaming={chat.streaming}
+          variant={variant}
+        />
       )}
 
       {/* Input */}
       <ChatInput
+        variant={variant}
         streaming={chat.streaming}
         disabled={noKey}
         onSend={chat.send}

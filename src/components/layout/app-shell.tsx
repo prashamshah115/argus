@@ -3,11 +3,13 @@ import { useNavigate } from 'react-router-dom';
 import { Sidebar } from './sidebar';
 import { Topbar } from './topbar';
 import { CommandPalette } from '@/components/command-palette';
-import { ChatDock } from '@/components/chat/chat-dock';
+import { ChatShell } from '@/components/chat/chat-shell';
 import { SettingsModal } from '@/components/settings/settings-modal';
 import { ChatProvider, useChatContext } from '@/contexts/chat-context';
 import { SettingsTriggerProvider } from '@/contexts/settings-trigger-context';
 import { useKeyboard } from '@/hooks/use-keyboard';
+
+const PANEL_WIDTH_PX = 420;
 
 interface AppShellProps {
   children: React.ReactNode;
@@ -21,6 +23,9 @@ interface InnerProps {
 /**
  * Inner shell — lives inside ChatProvider so it can read chat state
  * (panelOpen + togglePanel) for shortcuts and the topbar toggle.
+ *
+ * Layout: 3-column grid where the third column animates between 0 and
+ * PANEL_WIDTH_PX so the chat dock pushes main content rather than overlaying it.
  */
 function AppShellInner({ children, onOpenSettings }: InnerProps) {
   const navigate = useNavigate();
@@ -50,23 +55,43 @@ function AppShellInner({ children, onOpenSettings }: InnerProps) {
   useKeyboard(shortcuts);
 
   return (
-    <div className="grid h-screen grid-cols-[56px_1fr] grid-rows-[48px_1fr] bg-surface-primary">
-      {/* Sidebar — spans full height */}
+    <div
+      className="grid h-screen grid-rows-[48px_1fr] bg-surface-primary"
+      style={{
+        gridTemplateColumns: chat.panelOpen
+          ? `56px minmax(0, 1fr) ${PANEL_WIDTH_PX}px`
+          : '56px minmax(0, 1fr) 0px',
+        transition: 'grid-template-columns 200ms ease-out',
+      }}
+    >
+      {/* Sidebar — col 1, full height */}
       <div className="row-span-full">
         <Sidebar onCommandOpen={openCommand} onOpenSettings={onOpenSettings} />
       </div>
 
-      {/* Topbar */}
+      {/* Topbar — col 2, row 1 */}
       <Topbar onCommandOpen={openCommand} />
 
-      {/* Main content */}
+      {/* Main content — col 2, row 2 */}
       <main className="overflow-hidden bg-surface-primary">{children}</main>
+
+      {/* Chat dock — col 3, full height. Inner div is fixed-width so its
+          internal layout doesn't reflow as the column shrinks to 0. */}
+      <aside
+        aria-hidden={!chat.panelOpen}
+        className="row-span-full overflow-hidden border-l border-border-subtle bg-surface-primary"
+      >
+        <div style={{ width: PANEL_WIDTH_PX }} className="h-full">
+          <ChatShell
+            variant="dock"
+            onOpenSettings={onOpenSettings}
+            onClose={chat.closePanel}
+          />
+        </div>
+      </aside>
 
       {/* Command palette */}
       <CommandPalette open={commandOpen} onOpenChange={setCommandOpen} />
-
-      {/* AI Agent dock */}
-      <ChatDock onOpenSettings={onOpenSettings} />
     </div>
   );
 }

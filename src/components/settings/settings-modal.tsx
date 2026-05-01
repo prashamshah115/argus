@@ -39,15 +39,15 @@ export function SettingsModal({ open, onOpenChange }: SettingsModalProps) {
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-xl p-0 overflow-hidden">
-        <div className="px-6 pt-6 pb-3 border-b border-border-subtle">
+      <DialogContent className="max-w-2xl p-0 overflow-hidden flex max-h-[85vh] flex-col">
+        <div className="px-6 pt-6 pb-3 border-b border-border-subtle shrink-0">
           <DialogTitle className="font-display text-[16px]">Settings</DialogTitle>
           <DialogDescription className="mt-1">
             Configure your AI assistant. Keys live on this machine only.
           </DialogDescription>
         </div>
 
-        <div className="px-6 py-5 space-y-6">
+        <div className="px-6 py-5 space-y-6 overflow-y-auto">
           {/* ── Together AI ── */}
           <section>
             <SectionLabel>Together AI · API Key</SectionLabel>

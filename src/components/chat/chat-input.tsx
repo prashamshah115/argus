@@ -3,6 +3,7 @@ import { ArrowUp, Square } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 interface ChatInputProps {
+  variant?: 'dock' | 'page';
   streaming: boolean;
   disabled?: boolean;
   onSend: (text: string) => void;
@@ -14,6 +15,7 @@ const LINE_HEIGHT = 20;
 const MAX_LINES = 8;
 
 export function ChatInput({
+  variant = 'dock',
   streaming,
   disabled = false,
   onSend,
@@ -40,62 +42,69 @@ export function ChatInput({
   };
 
   return (
-    <div className="border-t border-border-subtle bg-surface-secondary p-3">
+    <div className="border-t border-border-subtle bg-surface-secondary">
       <div
         className={cn(
-          'flex items-end gap-2 rounded-xl border border-border-default bg-surface-tertiary',
-          'px-3 py-2 transition-colors duration-[120ms]',
-          'focus-within:border-accent focus-within:ring-1 focus-within:ring-accent/30',
+          'mx-auto',
+          variant === 'page' ? 'max-w-3xl px-6 py-3' : 'px-3 py-3',
         )}
       >
-        <textarea
-          ref={ref}
-          value={text}
-          onChange={(e) => setText(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' && !e.shiftKey) {
-              e.preventDefault();
-              submit();
-            }
-          }}
-          placeholder={placeholder}
-          rows={1}
-          disabled={disabled}
+        <div
           className={cn(
-            'flex-1 resize-none bg-transparent font-sans text-[13px] text-text-primary placeholder:text-text-muted',
-            'focus:outline-none disabled:opacity-50',
-            'leading-[20px] py-0.5',
+            'flex items-end gap-2 rounded-xl border border-border-default bg-surface-tertiary',
+            'px-3 py-2 transition-colors duration-[120ms]',
+            'focus-within:border-accent focus-within:ring-1 focus-within:ring-accent/30',
           )}
-        />
-        {streaming ? (
-          <button
-            type="button"
-            onClick={onCancel}
-            aria-label="Stop streaming"
+        >
+          <textarea
+            ref={ref}
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && !e.shiftKey) {
+                e.preventDefault();
+                submit();
+              }
+            }}
+            placeholder={placeholder}
+            rows={1}
+            disabled={disabled}
             className={cn(
-              'shrink-0 flex h-7 w-7 items-center justify-center rounded-md',
-              'bg-negative-dim text-negative hover:bg-negative/20',
-              'transition-colors duration-[120ms] cursor-pointer',
+              'flex-1 resize-none bg-transparent font-sans text-[13px] text-text-primary placeholder:text-text-muted',
+              'focus:outline-none disabled:opacity-50',
+              'leading-[20px] py-0.5',
             )}
-          >
-            <Square size={12} strokeWidth={2.4} />
-          </button>
-        ) : (
-          <button
-            type="button"
-            onClick={submit}
-            disabled={!text.trim() || disabled}
-            aria-label="Send message"
-            className={cn(
-              'shrink-0 flex h-7 w-7 items-center justify-center rounded-md',
-              'bg-accent text-white hover:bg-accent-dim',
-              'disabled:opacity-40 disabled:pointer-events-none',
-              'transition-colors duration-[120ms] cursor-pointer',
-            )}
-          >
-            <ArrowUp size={14} strokeWidth={2.2} />
-          </button>
-        )}
+          />
+          {streaming ? (
+            <button
+              type="button"
+              onClick={onCancel}
+              aria-label="Stop streaming"
+              className={cn(
+                'shrink-0 flex h-7 w-7 items-center justify-center rounded-md',
+                'bg-negative-dim text-negative hover:bg-negative/20',
+                'transition-colors duration-[120ms] cursor-pointer',
+              )}
+            >
+              <Square size={12} strokeWidth={2.4} />
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={submit}
+              disabled={!text.trim() || disabled}
+              aria-label="Send message"
+              className={cn(
+                'shrink-0 flex h-7 w-7 items-center justify-center rounded-md',
+                'bg-accent text-white hover:bg-accent-dim',
+                'disabled:opacity-40 disabled:pointer-events-none',
+                'transition-colors duration-[120ms] cursor-pointer',
+              )}
+            >
+              <ArrowUp size={14} strokeWidth={2.2} />
+            </button>
+          )}
+        </div>
       </div>
     </div>
   );
