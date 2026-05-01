@@ -4,6 +4,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DataPlatClient } from '@dataplat/sdk';
 import { registerIpcHandlers } from './ipc-handlers.js';
+import { registerAgentIpc } from './agent/ipc.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -39,9 +40,6 @@ function createWindow(): void {
     },
   });
 
-  // Register all IPC handlers
-  registerIpcHandlers(ipcMain, client);
-
   const isDev = !app.isPackaged;
   if (isDev) {
     mainWindow.loadURL('http://localhost:5173');
@@ -66,7 +64,13 @@ function createWindow(): void {
   });
 }
 
-app.whenReady().then(createWindow);
+app.whenReady().then(() => {
+  // Register IPC handlers once on app ready — handlers persist across window
+  // recreations (e.g. macOS dock-click reopen).
+  registerIpcHandlers(ipcMain, client);
+  registerAgentIpc(ipcMain, () => mainWindow, client);
+  createWindow();
+});
 
 // macOS: keep running when all windows closed
 app.on('window-all-closed', () => {
