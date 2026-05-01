@@ -49,15 +49,16 @@ export function OptionsPage() {
   const toolbar = (
     <>
       <div className="flex items-center gap-2.5 shrink-0">
-        <TickerSearchInput
-          onSelect={(ticker) => navigate(`/options/${ticker}`)}
-          placeholder={underlying}
-          className="[&_input]:!w-16 [&_input]:!font-mono [&_input]:!text-[18px] [&_input]:!font-bold [&_input]:!placeholder:text-text-primary [&_input]:!placeholder:font-mono [&_input]:!placeholder:font-bold [&>div]:!bg-transparent [&>div]:!border-transparent [&>div]:!px-0 [&>div]:!py-0 [&>div]:!rounded-none [&_.text-text-muted]:hidden"
-        />
+        <span className="font-mono text-[18px] font-bold text-text-primary">{underlying}</span>
         {data?.price && (
           <span className="font-mono text-[16px] font-medium text-text-primary">${data.price.toFixed(2)}</span>
         )}
         <span className="text-[12px] text-text-muted">Options</span>
+        <TickerSearchInput
+          onSelect={(ticker) => navigate(`/options/${ticker}`)}
+          placeholder="Search ticker"
+          className="ml-1 [&_input]:!w-28"
+        />
         <div className="flex gap-0.5 ml-1">
           {POPULAR_UNDERLYINGS.filter(t => t !== underlying).map((t) => (
             <button

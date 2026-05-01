@@ -50,6 +50,7 @@ import type {
   CommodityLatestReturn,
   CommodityCorrelationPair,
   RollingCorrelationPoint,
+  CommodityEquityLinkagePoint,
   CommodityMover,
   CommodityVolatility,
   CommoditySpread,
@@ -217,6 +218,7 @@ export async function getSchema(): Promise<SchemaColumn[]> {
 
 import type {
   Mover, SectorPerformance, MiniBar, TreemapTicker, MomentumBar, ScreenerRow, CorrelationPair,
+  RotationReturn,
   ATMIVPoint, IVGauge, PutCallRatioPoint, GEXPoint,
   TermStructurePoint, SkewPoint, OIWallPoint,
   UnusualContract, ChainRow,
@@ -263,6 +265,13 @@ export async function getCorrelationMatrix(
   tickers: string[], days?: number,
 ): Promise<CorrelationPair[]> {
   return invoke('argus:market:correlation', { tickers, days });
+}
+
+export async function getRotationData(
+  tickers: string[],
+  windows?: { label: string; days: number }[],
+): Promise<RotationReturn[]> {
+  return invoke('argus:market:rotation', { tickers, windows });
 }
 
 // ── Derivatives ────────────────────────────────────────────────────
@@ -501,6 +510,18 @@ export async function getRollingCorrelation(
     tickerA,
     tickerB,
     windowDays,
+    lookbackDays,
+  });
+}
+
+export async function getCommodityEquityLinkage(
+  commodityTicker: string,
+  equityTickers: string[],
+  lookbackDays = 365,
+): Promise<CommodityEquityLinkagePoint[]> {
+  return invoke('argus:commodities:equity-linkage', {
+    commodityTicker,
+    equityTickers,
     lookbackDays,
   });
 }

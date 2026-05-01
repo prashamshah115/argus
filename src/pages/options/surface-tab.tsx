@@ -32,12 +32,8 @@ interface SurfaceTabProps {
 
 export function SurfaceTab({ ivSurface, flowSurface, currentPrice }: SurfaceTabProps) {
   const [metric, setMetric] = useState<Metric>('iv');
-  const hasFlowData = flowSurface?.points && flowSurface.points.length > 0;
-  
-  // DEBUG: Remove after fixing
-  console.log('[SurfaceTab] flowSurface:', flowSurface);
-  console.log('[SurfaceTab] hasFlowData:', hasFlowData);
   const [putCallFilter, setPutCallFilter] = useState<PutCallFilter>('both');
+  const hasFlowData = flowSurface?.points && flowSurface.points.length > 0;
 
   return (
     <div className="overflow-hidden p-4">

@@ -36,6 +36,7 @@ import {
   getScreenerData,
   getCorrelationMatrix,
   getSparklines,
+  getRotationData,
   getATMIVHistory,
   getIVGauge,
   getPutCallRatio,
@@ -80,6 +81,7 @@ import {
   getCommodityCorrelationMatrix,
   getCrossAssetCorrelation,
   getRollingCorrelation,
+  getCommodityEquityLinkage,
   getCommodityMovers,
   getCommodityVolatility,
   getCommoditySpreads,
@@ -238,6 +240,10 @@ export function registerIpcHandlers(ipcMain: IpcMain, client: DataPlatClient): v
 
   ipcMain.handle('argus:market:correlation', async (_e, params) => {
     return getCorrelationMatrix(client, params.tickers, params.days);
+  });
+
+  ipcMain.handle('argus:market:rotation', async (_e, params) => {
+    return getRotationData(client, params.tickers, params.windows);
   });
 
   // ── Derivatives ─────────────────────────────────────────
@@ -433,6 +439,15 @@ export function registerIpcHandlers(ipcMain: IpcMain, client: DataPlatClient): v
       params.tickerA,
       params.tickerB,
       params.windowDays,
+      params.lookbackDays,
+    );
+  });
+
+  ipcMain.handle('argus:commodities:equity-linkage', async (_e, params) => {
+    return getCommodityEquityLinkage(
+      client,
+      params.commodityTicker,
+      params.equityTickers,
       params.lookbackDays,
     );
   });

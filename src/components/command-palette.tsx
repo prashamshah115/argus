@@ -11,6 +11,7 @@ import {
   LineChart,
   TrendingUp,
   Search,
+  Compass,
 } from 'lucide-react';
 import { searchTickers } from '@/lib/sdk';
 import * as VisuallyHidden from '@radix-ui/react-visually-hidden';
@@ -31,6 +32,7 @@ const PAGES = [
   { label: 'Macro', path: '/macro', icon: Globe },
   { label: 'Commodities', path: '/commodities', icon: LineChart },
   { label: 'Signals', path: '/signals', icon: Zap },
+  { label: 'Rotation', path: '/rotation', icon: Compass },
 ];
 
 export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {

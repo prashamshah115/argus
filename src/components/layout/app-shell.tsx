@@ -25,6 +25,7 @@ export function AppShell({ children }: AppShellProps) {
       { key: '5', meta: true, handler: () => navigate('/macro') },
       { key: '6', meta: true, handler: () => navigate('/commodities') },
       { key: '7', meta: true, handler: () => navigate('/signals') },
+      { key: '8', meta: true, handler: () => navigate('/rotation') },
     ],
     [navigate],
   );

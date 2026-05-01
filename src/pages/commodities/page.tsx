@@ -1,10 +1,11 @@
 import { useState, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { LineChart } from 'lucide-react';
+import { LineChart, GitCompareArrows } from 'lucide-react';
 import { PageShell } from '@/components/layout/page-shell';
 import { PageHeader } from '@/components/layout/page-header';
 import { Section } from '@/components/layout/section';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
+import { RegimeTab } from './regime-tab';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { MetricCard } from '@/components/data/metric-card';
 import { ChartContainer } from '@/components/charts/chart-container';
@@ -924,7 +925,16 @@ export function CommoditiesPage() {
           icon={<LineChart size={18} strokeWidth={1.8} />}
           title="Commodities"
           subtitle={`${commodityLatest.length} futures tracked`}
-        />
+        >
+          <button
+            onClick={() => navigate('/commodities/linkage')}
+            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[12px] font-medium text-text-muted hover:text-text-secondary hover:bg-surface-hover transition-colors duration-[120ms] cursor-pointer"
+            aria-label="Open Equity Linkage"
+          >
+            <GitCompareArrows size={14} strokeWidth={1.8} />
+            Equity Linkage
+          </button>
+        </PageHeader>
       }
     >
       <Tabs value={activeTab} onValueChange={setActiveTab}>
@@ -934,6 +944,7 @@ export function CommoditiesPage() {
           <TabsTrigger value="energy">Energy</TabsTrigger>
           <TabsTrigger value="opec">OPEC</TabsTrigger>
           <TabsTrigger value="correlation">Correlation</TabsTrigger>
+          <TabsTrigger value="regime">Regime</TabsTrigger>
         </TabsList>
 
         {/* ── Dashboard Tab ── */}
@@ -1253,6 +1264,10 @@ export function CommoditiesPage() {
         {/* ── Correlation Tab ── */}
 
         <CorrelationTab />
+
+        {/* ── Regime Tab (macro-native commodity signals) ── */}
+
+        <RegimeTab active={activeTab === 'regime'} />
       </Tabs>
     </PageShell>
   );

@@ -8,6 +8,7 @@ import {
   Zap,
   LineChart,
   Search,
+  Compass,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Separator } from '@/components/ui/separator';
@@ -26,6 +27,7 @@ const ICON_MAP = {
   Globe,
   Zap,
   LineChart,
+  Compass,
 } as const;
 
 interface NavItem {
@@ -57,6 +59,7 @@ const NAV_GROUPS: { label: string; items: NavItem[] }[] = [
       { path: '/macro', label: 'Macro', icon: 'Globe', shortcut: '⌘5' },
       { path: '/commodities', label: 'Commodities', icon: 'LineChart', shortcut: '⌘6' },
       { path: '/signals', label: 'Signals', icon: 'Zap', shortcut: '⌘7' },
+      { path: '/rotation', label: 'Rotation', icon: 'Compass', shortcut: '⌘8' },
     ],
   },
 ];

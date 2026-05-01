@@ -5,7 +5,10 @@ set dotenv-load
 
 # ── Development ─────────────────────────────────────────────────────
 
-# Start dev server (Vite + Electron hot reload)
+# Start full dev stack: Vite + Electron.
+# vite-plugin-electron/simple auto-builds electron/main.ts + electron/preload.ts
+# and launches Electron pointed at the Vite dev server. Single command, single
+# terminal. Edits to electron/* files trigger a main-process rebuild + restart.
 dev:
     npx vite
 
