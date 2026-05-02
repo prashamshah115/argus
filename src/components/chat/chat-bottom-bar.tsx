@@ -1,18 +1,15 @@
 import type { ReactNode } from 'react';
+import { Trash2, Settings } from 'lucide-react';
 import type { Usage } from '@/types/agent';
 import { cn } from '@/lib/utils';
+import { QuickModelPicker } from './quick-model-picker';
 
 interface ChatBottomBarProps {
   variant: 'dock' | 'page';
-  modelLabel: string | null;
   usage: Usage;
   canClear: boolean;
   onClear: () => void;
   onOpenSettings: () => void;
-  onClose?: () => void;
-  clearIcon: ReactNode;
-  settingsIcon: ReactNode;
-  closeIcon: ReactNode;
 }
 
 function formatTokens(n: number): string {
@@ -55,43 +52,33 @@ function IconButton({ label, onClick, disabled = false, children }: IconButtonPr
 
 export function ChatBottomBar({
   variant,
-  modelLabel,
   usage,
   canClear,
   onClear,
   onOpenSettings,
-  onClose,
-  clearIcon,
-  settingsIcon,
-  closeIcon,
 }: ChatBottomBarProps) {
   const haveUsage = usage.totalTokens > 0;
 
   return (
     <div
       className={cn(
-        'mx-auto flex w-full items-center gap-2 text-[10px]',
+        'mx-auto flex w-full items-center gap-1.5 text-[10px]',
         variant === 'page' ? 'max-w-3xl px-6 pb-3' : 'px-3 pb-2',
       )}
     >
-      {/* Left: model id (truncated) */}
-      <span className="font-mono text-text-muted truncate min-w-0 flex-shrink">
-        {modelLabel ?? 'no model selected'}
-      </span>
+      {/* Click-to-swap model chip */}
+      <div className="min-w-0 flex-shrink">
+        <QuickModelPicker />
+      </div>
 
-      {/* Action icons */}
+      {/* Action icons (no close — that's now in the top-right of the panel) */}
       <div className="flex items-center gap-0.5 shrink-0">
         <IconButton label="Clear conversation" onClick={onClear} disabled={!canClear}>
-          {clearIcon}
+          <Trash2 size={12} strokeWidth={1.8} />
         </IconButton>
         <IconButton label="Settings" onClick={onOpenSettings}>
-          {settingsIcon}
+          <Settings size={12} strokeWidth={1.8} />
         </IconButton>
-        {onClose && (
-          <IconButton label="Close panel" onClick={onClose}>
-            {closeIcon}
-          </IconButton>
-        )}
       </div>
 
       {/* Right: usage stats */}
@@ -109,8 +96,8 @@ export function ChatBottomBar({
               out
             </span>
             <span className="text-border-default">·</span>
-            <span>
-              <span className="text-text-secondary">{formatCost(usage.estimatedCostUsd)}</span>
+            <span className="text-text-secondary">
+              {formatCost(usage.estimatedCostUsd)}
             </span>
           </>
         ) : (

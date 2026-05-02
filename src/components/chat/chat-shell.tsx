@@ -1,4 +1,4 @@
-import { Trash2, Settings, X } from 'lucide-react';
+import { X } from 'lucide-react';
 import { useChatContext } from '@/contexts/chat-context';
 import { useAgentSettings } from '@/hooks/use-agent-settings';
 import { MessageList } from './message-list';
@@ -19,7 +19,27 @@ export function ChatShell({ variant, onOpenSettings, onClose }: ChatShellProps) 
   const noKey = !(settings?.hasApiKey ?? false);
 
   return (
-    <div className="flex h-full flex-col bg-surface-primary">
+    <div className="relative flex h-full flex-col bg-surface-primary">
+      {/* Floating close — top-right of the dock only. Lives outside the
+          message scroll so it stays put as content scrolls. */}
+      {variant === 'dock' && onClose && (
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="Close panel"
+          title="Close panel"
+          className={cn(
+            'absolute right-2 top-2 z-10',
+            'flex h-7 w-7 items-center justify-center rounded-md',
+            'bg-surface-secondary/80 backdrop-blur-sm',
+            'text-text-muted hover:bg-surface-hover hover:text-text-primary',
+            'transition-colors duration-[120ms] cursor-pointer',
+          )}
+        >
+          <X size={13} strokeWidth={1.8} />
+        </button>
+      )}
+
       {/* Body */}
       {noKey ? (
         <div className="flex-1 flex items-center justify-center px-6">
@@ -57,19 +77,13 @@ export function ChatShell({ variant, onOpenSettings, onClose }: ChatShellProps) 
         onCancel={chat.cancel}
       />
 
-      {/* Compact action / status row replaces the old top header + footer.
-          Holds model name, clear, settings, close (dock only) + usage stats. */}
+      {/* Compact bottom bar: click-to-swap model + clear/settings + usage */}
       <ChatBottomBar
         variant={variant}
-        modelLabel={settings?.selectedModelId ?? null}
         usage={chat.usage}
         canClear={chat.messages.length > 0}
         onClear={chat.clear}
         onOpenSettings={onOpenSettings}
-        onClose={variant === 'dock' ? onClose : undefined}
-        clearIcon={<Trash2 size={12} strokeWidth={1.8} />}
-        settingsIcon={<Settings size={12} strokeWidth={1.8} />}
-        closeIcon={<X size={12} strokeWidth={1.8} />}
       />
     </div>
   );
