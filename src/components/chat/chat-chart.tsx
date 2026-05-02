@@ -6,8 +6,10 @@ import {
   BarChart,
   CartesianGrid,
   ComposedChart,
+  Label,
   Legend,
   Line,
+  ReferenceLine,
   ResponsiveContainer,
   Scatter,
   ScatterChart,
@@ -31,6 +33,20 @@ interface ChartPoint {
   label?: string;
 }
 
+export interface HLine {
+  price: number;
+  label: string;
+  color?: string;
+  style?: 'solid' | 'dashed';
+}
+
+export interface VLine {
+  x: string | number;
+  label: string;
+  color?: string;
+  style?: 'solid' | 'dashed';
+}
+
 export interface ChatChartArgs {
   type: ChartType;
   data: ChartPoint[] | CandlePoint[] | HeatPoint[];
@@ -38,6 +54,8 @@ export interface ChatChartArgs {
   xLabel?: string;
   yLabel?: string;
   yFormat?: YFormat;
+  hLines?: HLine[];
+  vLines?: VLine[];
 }
 
 interface ChatChartProps {
@@ -120,14 +138,19 @@ function pivot(data: ChartPoint[]): PivotedShape {
 const PLOT_HEIGHT = 300;
 
 export function ChatChart({ args }: ChatChartProps) {
-  const { type, data, title, xLabel, yLabel, yFormat } = args;
+  const { type, data, title, xLabel, yLabel, yFormat, hLines, vLines } = args;
 
   // ── Specialized renderers (different libs) ────────────────────────
   if (type === 'candlestick') {
     return (
       <ChartCard title={title}>
         <div className="px-2 py-2">
-          <ChatChartCandlestick data={data as CandlePoint[]} height={PLOT_HEIGHT} />
+          <ChatChartCandlestick
+            data={data as CandlePoint[]}
+            height={PLOT_HEIGHT}
+            hLines={hLines}
+            vLines={vLines}
+          />
         </div>
       </ChartCard>
     );
@@ -157,6 +180,8 @@ export function ChatChart({ args }: ChatChartProps) {
           xLabel={xLabel}
           yLabel={yLabel}
           yFormat={yFormat}
+          hLines={hLines}
+          vLines={vLines}
         />
       </div>
     </ChartCard>
@@ -191,9 +216,19 @@ interface RechartsRendererProps {
   xLabel?: string;
   yLabel?: string;
   yFormat?: YFormat;
+  hLines?: HLine[];
+  vLines?: VLine[];
 }
 
-function RechartsRenderer({ type, data, xLabel, yLabel, yFormat }: RechartsRendererProps) {
+function RechartsRenderer({
+  type,
+  data,
+  xLabel,
+  yLabel,
+  yFormat,
+  hLines,
+  vLines,
+}: RechartsRendererProps) {
   // All hooks at the top — React rules of hooks require unconditional calls.
   const { rows, seriesKeys } = useMemo(() => pivot(data), [data]);
   const scatterGroups = useMemo(() => groupBySeries(data), [data]);
@@ -202,6 +237,7 @@ function RechartsRenderer({ type, data, xLabel, yLabel, yFormat }: RechartsRende
   // RenderedTicksReporter on every prop change; passing fresh inline
   // domain functions per render triggers a setState loop and crashes
   // ("Maximum update depth exceeded"). A memoized array prevents that.
+  // Includes hLine prices so reference lines stay inside the plot area.
   const yDomain = useMemo<[number, number]>(() => {
     let min = Infinity;
     let max = -Infinity;
@@ -214,6 +250,14 @@ function RechartsRenderer({ type, data, xLabel, yLabel, yFormat }: RechartsRende
         }
       }
     }
+    if (hLines) {
+      for (const h of hLines) {
+        if (Number.isFinite(h.price)) {
+          if (h.price < min) min = h.price;
+          if (h.price > max) max = h.price;
+        }
+      }
+    }
     if (!Number.isFinite(min) || !Number.isFinite(max)) return [0, 1];
     if (min === max) {
       const bump = Math.max(Math.abs(min) * 0.05, 1);
@@ -222,7 +266,7 @@ function RechartsRenderer({ type, data, xLabel, yLabel, yFormat }: RechartsRende
     const span = max - min;
     const pad = Math.max(span * 0.05, 1e-6);
     return [Number((min - pad).toFixed(6)), Number((max + pad).toFixed(6))];
-  }, [rows, seriesKeys]);
+  }, [rows, seriesKeys, hLines]);
 
   if (rows.length === 0 || seriesKeys.length === 0) {
     return (
@@ -313,6 +357,52 @@ function RechartsRenderer({ type, data, xLabel, yLabel, yFormat }: RechartsRende
     />
   ) : null;
 
+  const renderHLines = () =>
+    (hLines ?? []).map((h, i) => {
+      const color = h.color ?? CHART_THEME.series[i % CHART_THEME.series.length]!;
+      return (
+        <ReferenceLine
+          key={`h-${i}-${h.price}`}
+          y={h.price}
+          stroke={color}
+          strokeWidth={1}
+          strokeDasharray={h.style === 'solid' ? undefined : '4 3'}
+          ifOverflow="extendDomain"
+        >
+          <Label
+            value={h.label}
+            position="right"
+            fill={color}
+            fontSize={10}
+            fontFamily={CHART_THEME.fonts.mono}
+          />
+        </ReferenceLine>
+      );
+    });
+
+  const renderVLines = () =>
+    (vLines ?? []).map((v, i) => {
+      const color = v.color ?? CHART_THEME.surface.accent;
+      return (
+        <ReferenceLine
+          key={`v-${i}-${String(v.x)}`}
+          x={v.x as string | number}
+          stroke={color}
+          strokeWidth={1}
+          strokeDasharray={v.style === 'solid' ? undefined : '4 3'}
+          ifOverflow="extendDomain"
+        >
+          <Label
+            value={v.label}
+            position="top"
+            fill={color}
+            fontSize={10}
+            fontFamily={CHART_THEME.fonts.mono}
+          />
+        </ReferenceLine>
+      );
+    });
+
   if (type === 'scatter') {
     // Scatter expects each series as its own <Scatter data={...} />.
     return (
@@ -351,6 +441,7 @@ function RechartsRenderer({ type, data, xLabel, yLabel, yFormat }: RechartsRende
             ]}
           />
           {legend}
+          {renderHLines()}
           {scatterGroups.map((g, i) => (
             <Scatter
               key={g.label}
@@ -409,6 +500,8 @@ function RechartsRenderer({ type, data, xLabel, yLabel, yFormat }: RechartsRende
           {yAxis}
           {tooltip}
           {legend}
+          {renderHLines()}
+          {renderVLines()}
           {renderSeries()}
         </BarChart>
       ) : type === 'area' ? (
@@ -418,6 +511,8 @@ function RechartsRenderer({ type, data, xLabel, yLabel, yFormat }: RechartsRende
           {yAxis}
           {tooltip}
           {legend}
+          {renderHLines()}
+          {renderVLines()}
           {renderSeries()}
         </AreaChart>
       ) : (
@@ -427,6 +522,8 @@ function RechartsRenderer({ type, data, xLabel, yLabel, yFormat }: RechartsRende
           {yAxis}
           {tooltip}
           {legend}
+          {renderHLines()}
+          {renderVLines()}
           {renderSeries()}
         </ComposedChart>
       )}

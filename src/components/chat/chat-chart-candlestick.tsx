@@ -1,5 +1,11 @@
 import { useEffect, useRef } from 'react';
-import { createChart, ColorType, type IChartApi, type Time } from 'lightweight-charts';
+import {
+  createChart,
+  ColorType,
+  LineStyle,
+  type IChartApi,
+  type Time,
+} from 'lightweight-charts';
 import { CHART_THEME } from '@/lib/chart-theme';
 
 export interface CandlePoint {
@@ -11,9 +17,25 @@ export interface CandlePoint {
   volume?: number;
 }
 
+interface HLine {
+  price: number;
+  label: string;
+  color?: string;
+  style?: 'solid' | 'dashed';
+}
+
+interface VLine {
+  x: string | number;
+  label: string;
+  color?: string;
+  style?: 'solid' | 'dashed';
+}
+
 interface ChatCandlestickProps {
   data: CandlePoint[];
   height?: number;
+  hLines?: HLine[];
+  vLines?: VLine[];
 }
 
 /**
@@ -21,7 +43,12 @@ interface ChatCandlestickProps {
  * commodity-candlestick component but trimmed for inline chat use:
  * no SMA overlays, no interval toggles, single price + optional volume.
  */
-export function ChatChartCandlestick({ data, height = 280 }: ChatCandlestickProps) {
+export function ChatChartCandlestick({
+  data,
+  height = 280,
+  hLines,
+  vLines,
+}: ChatCandlestickProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const chartRef = useRef<IChartApi | null>(null);
 
@@ -114,6 +141,34 @@ export function ChatChartCandlestick({ data, height = 280 }: ChatCandlestickProp
       );
     }
 
+    // ── Horizontal reference lines (S/R, Fib, target prices, MAs) ──
+    if (hLines && hLines.length > 0) {
+      const palette = CHART_THEME.series;
+      hLines.forEach((h, i) => {
+        candles.createPriceLine({
+          price: h.price,
+          color: h.color ?? palette[i % palette.length]!,
+          lineWidth: 1,
+          lineStyle: h.style === 'solid' ? LineStyle.Solid : LineStyle.Dashed,
+          axisLabelVisible: true,
+          title: h.label,
+        });
+      });
+    }
+
+    // ── Vertical event markers (earnings, FOMC, splits) ──
+    if (vLines && vLines.length > 0) {
+      candles.setMarkers(
+        vLines.map((v) => ({
+          time: String(v.x).slice(0, 10) as Time,
+          position: 'aboveBar',
+          color: v.color ?? CHART_THEME.surface.accent,
+          shape: 'arrowDown',
+          text: v.label,
+        })),
+      );
+    }
+
     chart.timeScale().fitContent();
 
     const ro = new ResizeObserver((entries) => {
@@ -128,7 +183,7 @@ export function ChatChartCandlestick({ data, height = 280 }: ChatCandlestickProp
       chart.remove();
       chartRef.current = null;
     };
-  }, [data, height]);
+  }, [data, height, hLines, vLines]);
 
   if (data.length === 0) {
     return (

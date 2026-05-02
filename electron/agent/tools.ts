@@ -97,6 +97,48 @@ export const TOOL_DEFS: ToolDefinition[] = [
               'compact: k/M/B suffix without "$". ' +
               'number: raw locale-formatted (default). Ignored for candlestick (always currency-ish) and heatmap (uses cell value as-is).',
           },
+          hLines: {
+            type: 'array',
+            description:
+              'Optional horizontal reference lines overlaid on the chart. ' +
+              'Use for Fibonacci levels, support/resistance, moving averages, target prices, stop-loss, ' +
+              'or any technical level you mention in text. Each line shows up with a labeled tag on the right edge. ' +
+              'Works for line/area/bar/scatter/candlestick (ignored for heatmap).',
+            items: {
+              type: 'object',
+              properties: {
+                price: { type: 'number', description: 'Y-axis value to draw the line at.' },
+                label: { type: 'string', description: 'Short label, e.g. "0.618 fib", "R1 658.40", "200 SMA".' },
+                color: {
+                  type: 'string',
+                  description:
+                    'Optional hex color (e.g. "#34d399"). If omitted, cycles through chart palette.',
+                },
+                style: {
+                  type: 'string',
+                  enum: ['solid', 'dashed'],
+                  description: 'Line style (default: dashed).',
+                },
+              },
+              required: ['price', 'label'],
+            },
+          },
+          vLines: {
+            type: 'array',
+            description:
+              'Optional vertical reference lines (event markers — earnings, FOMC, splits, anomaly dates). ' +
+              'Each item must reference an x value present in `data`. Works for line/area/bar/candlestick.',
+            items: {
+              type: 'object',
+              properties: {
+                x: { description: 'x value matching one in `data` (date string or number).' },
+                label: { type: 'string' },
+                color: { type: 'string' },
+                style: { type: 'string', enum: ['solid', 'dashed'] },
+              },
+              required: ['x', 'label'],
+            },
+          },
         },
         required: ['type', 'data'],
       },
@@ -249,6 +291,38 @@ function runRenderChart(
           );
         }
         break;
+    }
+  }
+
+  // Validate optional overlays (hLines / vLines).
+  const hLines = (args as { hLines?: unknown }).hLines;
+  if (hLines !== undefined) {
+    if (!Array.isArray(hLines)) {
+      throw new ToolExecutionError('render_chart: `hLines` must be an array.');
+    }
+    for (let i = 0; i < hLines.length; i++) {
+      const h = hLines[i] as { price?: unknown; label?: unknown };
+      if (!isFiniteNumber(h?.price)) {
+        throw new ToolExecutionError(`render_chart: hLines[${i}].price must be a finite number.`);
+      }
+      if (typeof h?.label !== 'string') {
+        throw new ToolExecutionError(`render_chart: hLines[${i}].label must be a string.`);
+      }
+    }
+  }
+  const vLines = (args as { vLines?: unknown }).vLines;
+  if (vLines !== undefined) {
+    if (!Array.isArray(vLines)) {
+      throw new ToolExecutionError('render_chart: `vLines` must be an array.');
+    }
+    for (let i = 0; i < vLines.length; i++) {
+      const v = vLines[i] as { x?: unknown; label?: unknown };
+      if (v?.x === undefined || v?.x === null) {
+        throw new ToolExecutionError(`render_chart: vLines[${i}].x is required.`);
+      }
+      if (typeof v?.label !== 'string') {
+        throw new ToolExecutionError(`render_chart: vLines[${i}].label must be a string.`);
+      }
     }
   }
 
