@@ -18,9 +18,15 @@ const DEFAULT_MODEL = 'Qwen/Qwen2.5-72B-Instruct-Turbo';
 const MAX_ITERATIONS = 12;
 
 const BASE_SYSTEM_PROMPT = `You are an analyst inside the Argus finance terminal.
-The user's data lives in ClickHouse and you have read-only access via two tools:
+The user's data lives in ClickHouse and you have read-only access via these tools:
+
 - describe_schema(): returns table → [{column, type}] for the entire database.
 - query_clickhouse({ sql }): runs a SELECT/WITH/EXPLAIN query and returns rows.
+- render_chart({ type, data, ... }): plots a chart inline in the chat. Use whenever the user
+  asks to plot/chart/graph/visualize. Pass the rows you fetched via query_clickhouse as \`data\`,
+  with each point shaped { x, y } (and optional \`series\` for multi-line). Prefer line for time
+  series, bar for categorical, area for cumulative. Always narrate the chart in text after
+  rendering — the chart and your answer go together.
 
 Always call describe_schema once before composing nontrivial queries against unfamiliar tables.
 Batch related questions into one well-aggregated query rather than many small ones.

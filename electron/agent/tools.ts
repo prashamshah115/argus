@@ -5,7 +5,7 @@ const ROW_LIMIT = 200;
 
 /**
  * Tool schemas advertised to the Together AI model. v0 ships read-only
- * ClickHouse access only.
+ * ClickHouse access plus an inline chart renderer.
  */
 export const TOOL_DEFS: ToolDefinition[] = [
   {
@@ -22,7 +22,8 @@ export const TOOL_DEFS: ToolDefinition[] = [
         properties: {
           sql: {
             type: 'string',
-            description: 'A read-only SQL statement. Always reference tables visible from describe_schema.',
+            description:
+              'A read-only SQL statement. Always reference tables visible from describe_schema.',
           },
         },
         required: ['sql'],
@@ -39,6 +40,55 @@ export const TOOL_DEFS: ToolDefinition[] = [
       parameters: {
         type: 'object',
         properties: {},
+      },
+    },
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'render_chart',
+      description:
+        'Render an inline chart in the chat. Call this AFTER fetching data via query_clickhouse — pass the relevant rows as `data`. ' +
+        'Use whenever the user asks to plot, chart, graph, or visualize anything time-series-ish (prices, yields, volumes, ratios, etc.). ' +
+        'The chart appears immediately under your previous answer; you should still narrate the chart in text. ' +
+        'Prefer `line` for time series, `bar` for categorical comparisons, `area` for cumulative/stacked metrics.',
+      parameters: {
+        type: 'object',
+        properties: {
+          type: {
+            type: 'string',
+            enum: ['line', 'bar', 'area'],
+            description: 'Chart kind.',
+          },
+          title: {
+            type: 'string',
+            description: 'Optional chart title shown above the plot.',
+          },
+          data: {
+            type: 'array',
+            description:
+              'Array of points. Each item must have `x` (string or number — date strings like "2026-04-30" preferred) and `y` (number). ' +
+              'For multi-series charts, also include `series` (string label). Up to 500 points.',
+            items: {
+              type: 'object',
+              properties: {
+                x: {},
+                y: { type: 'number' },
+                series: { type: 'string' },
+              },
+              required: ['x', 'y'],
+            },
+          },
+          xLabel: { type: 'string' },
+          yLabel: { type: 'string' },
+          yFormat: {
+            type: 'string',
+            enum: ['number', 'percent', 'currency', 'compact'],
+            description:
+              'How to format y-axis ticks and tooltip values. percent = multiply by 100 + "%". currency = "$N". compact = 1.2k / 3.4M. number = raw.',
+          },
+        },
+        required: ['type', 'data'],
       },
     },
   },
@@ -96,6 +146,50 @@ async function runDescribeSchema(
   return grouped;
 }
 
+interface ChartPayload {
+  type: 'line' | 'bar' | 'area';
+  data: Array<{ x: unknown; y: number; series?: string }>;
+}
+
+const VALID_CHART_TYPES = new Set(['line', 'bar', 'area']);
+const MAX_CHART_POINTS = 500;
+
+function runRenderChart(args: Record<string, unknown>): { ok: true; rendered: ChartPayload['type']; points: number } {
+  const type = args.type;
+  if (typeof type !== 'string' || !VALID_CHART_TYPES.has(type)) {
+    throw new ToolExecutionError(
+      `render_chart: \`type\` must be one of: line, bar, area. Got: ${String(type)}`,
+    );
+  }
+  const data = args.data;
+  if (!Array.isArray(data) || data.length === 0) {
+    throw new ToolExecutionError(
+      'render_chart: `data` must be a non-empty array of { x, y } points.',
+    );
+  }
+  if (data.length > MAX_CHART_POINTS) {
+    throw new ToolExecutionError(
+      `render_chart: too many points (${data.length}). Max ${MAX_CHART_POINTS}; aggregate first.`,
+    );
+  }
+  for (let i = 0; i < Math.min(data.length, 5); i++) {
+    const p = data[i];
+    if (!p || typeof p !== 'object') {
+      throw new ToolExecutionError(`render_chart: data[${i}] is not an object.`);
+    }
+    const obj = p as { x?: unknown; y?: unknown };
+    if (obj.x === undefined || obj.x === null) {
+      throw new ToolExecutionError(`render_chart: data[${i}].x is missing.`);
+    }
+    if (typeof obj.y !== 'number' || !Number.isFinite(obj.y)) {
+      throw new ToolExecutionError(`render_chart: data[${i}].y must be a finite number.`);
+    }
+  }
+  // Returns minimal confirmation; the actual chart is rendered client-side
+  // by reading the tool call's `arguments` payload.
+  return { ok: true, rendered: type as ChartPayload['type'], points: data.length };
+}
+
 /**
  * Dispatch an LLM tool call. Throws ToolExecutionError on failure so the
  * orchestrator can serialize the error back to the model as a tool result.
@@ -110,6 +204,8 @@ export async function executeToolCall(
       return runQueryClickhouse(client, args);
     case 'describe_schema':
       return runDescribeSchema(client);
+    case 'render_chart':
+      return runRenderChart(args);
     default:
       throw new ToolExecutionError(`Unknown tool: ${name}`);
   }
