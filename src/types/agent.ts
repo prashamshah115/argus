@@ -34,9 +34,18 @@ export interface ChatMessage {
 }
 
 export interface Usage {
+  /** Cumulative prompt tokens across every LLM call in this turn (used for cost). */
   promptTokens: number;
+  /** Cumulative completion tokens across every LLM call in this turn. */
   completionTokens: number;
+  /** Cumulative total tokens (prompt + completion). */
   totalTokens: number;
+  /**
+   * Prompt tokens of the MOST RECENT LLM call in this turn — i.e. the size of
+   * the in-flight context. Use this (not promptTokens) to display "context
+   * utilization" against the model's contextLength.
+   */
+  contextTokens: number;
   estimatedCostUsd: number;
 }
 

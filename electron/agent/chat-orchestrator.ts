@@ -98,6 +98,7 @@ export async function runChat(args: RunChatArgs): Promise<void> {
     promptTokens: 0,
     completionTokens: 0,
     totalTokens: 0,
+    contextTokens: 0,
     estimatedCostUsd: 0,
   };
 
@@ -125,6 +126,8 @@ export async function runChat(args: RunChatArgs): Promise<void> {
           totalUsage.promptTokens += usage.promptTokens;
           totalUsage.completionTokens += usage.completionTokens;
           totalUsage.totalTokens += usage.totalTokens;
+          // Latest iteration's prompt size = the in-flight context size.
+          totalUsage.contextTokens = usage.promptTokens;
         },
       });
 
@@ -211,6 +214,8 @@ export async function runChat(args: RunChatArgs): Promise<void> {
           totalUsage.promptTokens += usage.promptTokens;
           totalUsage.completionTokens += usage.completionTokens;
           totalUsage.totalTokens += usage.totalTokens;
+          // Latest iteration's prompt size = the in-flight context size.
+          totalUsage.contextTokens = usage.promptTokens;
         },
       });
 

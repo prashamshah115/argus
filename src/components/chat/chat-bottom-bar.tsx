@@ -1,6 +1,8 @@
 import type { ReactNode } from 'react';
 import { Trash2, Settings } from 'lucide-react';
 import type { Usage } from '@/types/agent';
+import { useAgentSettings } from '@/hooks/use-agent-settings';
+import { useModels } from '@/hooks/use-models-catalog';
 import { cn } from '@/lib/utils';
 import { QuickModelPicker } from './quick-model-picker';
 
@@ -13,6 +15,7 @@ interface ChatBottomBarProps {
 }
 
 function formatTokens(n: number): string {
+  if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}M`;
   if (n >= 1000) return `${(n / 1000).toFixed(1)}k`;
   return String(n);
 }
@@ -50,6 +53,16 @@ function IconButton({ label, onClick, disabled = false, children }: IconButtonPr
   );
 }
 
+/**
+ * Resolve a color class for the context-utilization ratio.
+ * Green-ish at low usage, amber when getting full, red when near max.
+ */
+function utilizationColor(ratio: number): string {
+  if (ratio >= 0.95) return 'text-negative';
+  if (ratio >= 0.8) return 'text-warning';
+  return 'text-text-secondary';
+}
+
 export function ChatBottomBar({
   variant,
   usage,
@@ -57,7 +70,17 @@ export function ChatBottomBar({
   onClear,
   onOpenSettings,
 }: ChatBottomBarProps) {
+  const { data: settings } = useAgentSettings();
+  const { data: models } = useModels();
+
+  const selectedId = settings?.selectedModelId ?? null;
+  const activeModel = selectedId ? models?.find((m) => m.id === selectedId) : undefined;
+  const contextLimit = activeModel?.contextLength ?? 0;
+
   const haveUsage = usage.totalTokens > 0;
+  const ctxUsed = usage.contextTokens;
+  const ratio = contextLimit > 0 ? ctxUsed / contextLimit : 0;
+  const ctxColor = utilizationColor(ratio);
 
   return (
     <div
@@ -71,7 +94,7 @@ export function ChatBottomBar({
         <QuickModelPicker />
       </div>
 
-      {/* Action icons (no close — that's now in the top-right of the panel) */}
+      {/* Action icons */}
       <div className="flex items-center gap-0.5 shrink-0">
         <IconButton label="Clear conversation" onClick={onClear} disabled={!canClear}>
           <Trash2 size={12} strokeWidth={1.8} />
@@ -81,14 +104,20 @@ export function ChatBottomBar({
         </IconButton>
       </div>
 
-      {/* Right: usage stats */}
+      {/* Right: usage stats + context window utilization */}
       <div className="ml-auto flex shrink-0 items-center gap-1.5 font-mono text-text-muted">
-        {haveUsage ? (
+        {contextLimit > 0 && (
           <>
-            <span>
-              <span className="text-text-secondary">{formatTokens(usage.promptTokens)}</span> in
+            <span title={`Context utilization · ${(ratio * 100).toFixed(1)}%`}>
+              <span className={ctxColor}>{ctxUsed > 0 ? formatTokens(ctxUsed) : '0'}</span>
+              <span className="text-border-default"> / </span>
+              <span className="text-text-secondary">{formatTokens(contextLimit)}</span>
             </span>
             <span className="text-border-default">·</span>
+          </>
+        )}
+        {haveUsage ? (
+          <>
             <span>
               <span className="text-text-secondary">
                 {formatTokens(usage.completionTokens)}
