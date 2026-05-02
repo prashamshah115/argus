@@ -146,6 +146,13 @@ export async function runChat(args: RunChatArgs): Promise<void> {
 
       lastFinishReason = result.finishReason;
 
+      // If the streaming layer suppressed text deltas (because the model
+      // emitted raw <tool_call> blocks in content), tell the renderer to
+      // replace what it already showed with the cleaned text.
+      if (result.suppressedTextDeltas) {
+        send({ sessionId, type: 'text_replace', content: result.contentText });
+      }
+
       if (result.toolCalls.length > 0) {
         // Append the assistant's tool-call turn so the model can see its own request.
         stack.push({

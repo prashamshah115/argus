@@ -76,9 +76,14 @@ export interface PageContext {
  * Discriminated union of all events emitted by the chat orchestrator
  * over the `argus:agent:event` channel. Every event carries the `sessionId`
  * so the renderer can correlate streams when (eventually) multiple are alive.
+ *
+ * `text_replace` overwrites the current assistant placeholder's content.
+ * Used when the model emitted text that we later need to clean (e.g. raw
+ * <tool_call>…</tool_call> blocks that streamed live before we suppressed).
  */
 export type ChatStreamEvent =
   | { sessionId: string; type: 'text'; delta: string }
+  | { sessionId: string; type: 'text_replace'; content: string }
   | { sessionId: string; type: 'tool_start'; toolCall: ToolCall }
   | { sessionId: string; type: 'tool_result'; toolCallId: string; result?: unknown; error?: string }
   | { sessionId: string; type: 'usage'; usage: Usage }

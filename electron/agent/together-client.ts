@@ -68,6 +68,87 @@ export interface StreamChatCompletionResult {
   toolCalls: ToolCall[];
   finishReason: string;
   usage?: { promptTokens: number; completionTokens: number; totalTokens: number };
+  /** True if any text deltas were suppressed mid-stream (because we hit a
+   *  <tool_call> opener). The orchestrator should emit a text_replace event
+   *  with the cleaned contentText to overwrite whatever the renderer already
+   *  appended via earlier `text` deltas. */
+  suppressedTextDeltas?: boolean;
+}
+
+/**
+ * Some models (notably GLM, certain Qwen variants, etc.) emit tool calls as
+ * plain text inside their `content` instead of via the structured
+ * `tool_calls` field. Together AI's API doesn't always parse these, so they
+ * arrive as text and our orchestrator sees `toolCalls: []`.
+ *
+ * This parses the most common text formats and returns the extracted calls
+ * plus the cleaned text (with the tool-call blocks stripped).
+ *
+ * Formats handled:
+ *   <tool_call>{ "name": "fn", "arguments": {...} }</tool_call>
+ *   <tool_call>fn({...})</tool_call>
+ *   <|tool_call|>{...}<|/tool_call|>
+ */
+function extractTextToolCalls(
+  text: string,
+): { cleanedText: string; extracted: ToolCall[] } {
+  if (!text || (!text.includes('<tool_call>') && !text.includes('<|tool_call|>'))) {
+    return { cleanedText: text, extracted: [] };
+  }
+
+  const extracted: ToolCall[] = [];
+  let cleaned = text;
+
+  // Try both fence styles. The first capture group is the inner content.
+  const patterns: RegExp[] = [
+    /<tool_call>\s*([\s\S]*?)(?:<\/tool_call>|$)/g,
+    /<\|tool_call\|>\s*([\s\S]*?)(?:<\|\/tool_call\|>|$)/g,
+  ];
+
+  let counter = 0;
+  for (const pat of patterns) {
+    for (const match of text.matchAll(pat)) {
+      const raw = (match[1] ?? '').trim();
+      if (!raw) continue;
+      const tc = parseToolCallText(raw, counter++);
+      if (tc) extracted.push(tc);
+      // Always strip the block from the visible text — even if parsing
+      // failed, we don't want raw <tool_call>… JSON to leak into the bubble.
+      cleaned = cleaned.replace(match[0], '');
+    }
+  }
+
+  return { cleanedText: cleaned.trim(), extracted };
+}
+
+function parseToolCallText(raw: string, idx: number): ToolCall | null {
+  // Format A: name({...json...})
+  const fnMatch = raw.match(/^([A-Za-z_][\w]*)\s*\(\s*([\s\S]*)\)\s*$/);
+  if (fnMatch) {
+    const name = fnMatch[1]!;
+    const argsRaw = fnMatch[2]!.trim();
+    try {
+      const args = JSON.parse(argsRaw) as Record<string, unknown>;
+      return { id: `text_${Date.now()}_${idx}`, name, arguments: args };
+    } catch {
+      // Continue trying the JSON-object format below.
+    }
+  }
+
+  // Format B: { "name": "fn", "arguments": {...} }
+  try {
+    const obj = JSON.parse(raw) as { name?: unknown; arguments?: unknown; parameters?: unknown };
+    if (obj && typeof obj === 'object' && typeof obj.name === 'string') {
+      const args =
+        (obj.arguments ?? obj.parameters ?? {}) as Record<string, unknown>;
+      return { id: `text_${Date.now()}_${idx}`, name: obj.name, arguments: args };
+    }
+  } catch {
+    // Truncated or malformed — drop silently. The orchestrator will still
+    // fall back to the empty-text path and produce a written reply.
+  }
+
+  return null;
 }
 
 /**
@@ -106,6 +187,9 @@ export async function streamChatCompletion(
     messages: toWireMessages(messages),
     stream: true,
     stream_options: { include_usage: true },
+    // Generous output cap so big tool args (chart payloads with 100+ rows)
+    // don't get truncated mid-generation. Together caps per-model anyway.
+    max_tokens: 8192,
   };
   if (tools && tools.length > 0) {
     body.tools = tools;
@@ -138,6 +222,10 @@ export async function streamChatCompletion(
   let contentText = '';
   let finishReason = '';
   let usage: StreamChatCompletionResult['usage'] | undefined;
+  // Once we see a tool-call opener in the streamed content, stop forwarding
+  // text deltas to the renderer — we'll emit a text_replace at the end with
+  // the cleaned content.
+  let suppressDeltas = false;
 
   // index → partial tool call (arguments accumulate as a string until we JSON-parse at the end)
   const toolCallParts = new Map<
@@ -173,7 +261,19 @@ export async function streamChatCompletion(
           const choice = chunk.choices?.[0];
           if (choice?.delta?.content) {
             contentText += choice.delta.content;
-            onText?.(choice.delta.content);
+            if (!suppressDeltas) {
+              if (
+                contentText.includes('<tool_call>') ||
+                contentText.includes('<|tool_call|>')
+              ) {
+                // Flip suppression on. We rely on the post-stream extractor
+                // to clean up and a text_replace event from the orchestrator
+                // to overwrite the partial content already in the renderer.
+                suppressDeltas = true;
+              } else {
+                onText?.(choice.delta.content);
+              }
+            }
           }
           if (choice?.delta?.tool_calls) {
             for (const tcDelta of choice.delta.tool_calls) {
@@ -235,5 +335,20 @@ export async function streamChatCompletion(
     });
   }
 
-  return { contentText, toolCalls, finishReason, usage };
+  // Recovery path: some models emit tool calls as <tool_call>…</tool_call>
+  // blocks in their content text instead of via the structured tool_calls
+  // field. Extract them here, strip from the visible text, and append to
+  // the toolCalls list so the orchestrator dispatches them normally.
+  const { cleanedText, extracted } = extractTextToolCalls(contentText);
+  if (extracted.length > 0) {
+    toolCalls.push(...extracted);
+  }
+
+  return {
+    contentText: cleanedText,
+    toolCalls,
+    finishReason,
+    usage,
+    suppressedTextDeltas: suppressDeltas,
+  };
 }

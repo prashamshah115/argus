@@ -115,6 +115,17 @@ function reducer(state: ChatState, action: Action): ChatState {
           updated[index] = { ...target, content: target.content + ev.delta };
           return { ...state, messages: updated };
         }
+        case 'text_replace': {
+          // Overwrite the current assistant placeholder's content (used to
+          // erase raw <tool_call> JSON that streamed before suppression
+          // kicked in).
+          const { next, index } = ensureAssistantPlaceholder(state.messages);
+          const target = next[index];
+          if (!target) return state;
+          const updated = next.slice();
+          updated[index] = { ...target, content: ev.content };
+          return { ...state, messages: updated };
+        }
         case 'tool_start': {
           // Promote the in-flight assistant placeholder into a tool-call message.
           const messages = state.messages.slice();
