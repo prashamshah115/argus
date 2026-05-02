@@ -15,7 +15,7 @@ export function MessageBubble({ message, toolResults, streaming = false }: Messa
   if (message.role === 'user') {
     return (
       <div className="flex justify-end">
-        <div className="max-w-[85%] rounded-xl bg-surface-tertiary px-3 py-2 text-[13px] text-text-primary whitespace-pre-wrap">
+        <div className="max-w-[85%] rounded-xl bg-surface-secondary border border-border-subtle px-3.5 py-2 text-[13px] text-text-primary whitespace-pre-wrap">
           {message.content}
         </div>
       </div>
@@ -27,20 +27,25 @@ export function MessageBubble({ message, toolResults, streaming = false }: Messa
   const hasTools = (message.toolCalls?.length ?? 0) > 0;
 
   return (
-    <div className="flex flex-col gap-1.5">
+    <div className="flex flex-col gap-2">
       {hasContent && (
-        <div
-          className={cn(
-            'prose-chat text-[13px] text-text-primary leading-[1.55]',
-            'whitespace-pre-wrap',
-          )}
-        >
+        <div className="text-[13px] text-text-secondary leading-[1.65]">
           <ReactMarkdown
             remarkPlugins={[remarkGfm]}
             components={{
-              p: ({ children }) => <p className="my-1.5 first:mt-0 last:mb-0">{children}</p>,
+              p: ({ children }) => (
+                <p className="my-2 first:mt-0 last:mb-0">{children}</p>
+              ),
+              strong: ({ children }) => (
+                <strong className="font-semibold text-text-primary">{children}</strong>
+              ),
+              em: ({ children }) => (
+                <em className="italic text-text-primary/90">{children}</em>
+              ),
               code: ({ children, ...props }) => {
-                const inline = !('className' in props && (props.className ?? '').includes('language-'));
+                const inline = !(
+                  'className' in props && (props.className ?? '').includes('language-')
+                );
                 if (inline) {
                   return (
                     <code className="rounded-sm bg-surface-hover px-1 py-0.5 font-mono text-[12px] text-accent">
@@ -54,9 +59,18 @@ export function MessageBubble({ message, toolResults, streaming = false }: Messa
                   </code>
                 );
               },
-              pre: ({ children }) => <pre className="my-2 overflow-x-auto">{children}</pre>,
-              ul: ({ children }) => <ul className="my-1.5 ml-4 list-disc space-y-0.5">{children}</ul>,
-              ol: ({ children }) => <ol className="my-1.5 ml-4 list-decimal space-y-0.5">{children}</ol>,
+              pre: ({ children }) => <pre className="my-3 overflow-x-auto">{children}</pre>,
+              ul: ({ children }) => (
+                <ul className="my-2 ml-5 list-disc space-y-1 marker:text-text-muted">
+                  {children}
+                </ul>
+              ),
+              ol: ({ children }) => (
+                <ol className="my-2 ml-5 list-decimal space-y-1 marker:text-text-muted">
+                  {children}
+                </ol>
+              ),
+              li: ({ children }) => <li className="leading-[1.6]">{children}</li>,
               a: ({ children, href }) => (
                 <a
                   href={href}
@@ -67,22 +81,59 @@ export function MessageBubble({ message, toolResults, streaming = false }: Messa
                   {children}
                 </a>
               ),
+              blockquote: ({ children }) => (
+                <blockquote className="my-2 border-l-2 border-border-default pl-3 text-text-muted italic">
+                  {children}
+                </blockquote>
+              ),
+              hr: () => <hr className="my-4 border-border-subtle" />,
               table: ({ children }) => (
-                <div className="my-2 overflow-x-auto">
-                  <table className="border-collapse text-[11px] font-mono">{children}</table>
+                <div className="my-3 overflow-x-auto rounded-lg border border-border-subtle">
+                  <table
+                    className={cn(
+                      'w-full border-collapse text-[11px] font-mono',
+                      // zebra striping on body rows; header row gets its own bg
+                      '[&_thead]:bg-surface-tertiary',
+                      '[&_tbody_tr:nth-child(even)]:bg-surface-secondary/40',
+                    )}
+                  >
+                    {children}
+                  </table>
                 </div>
               ),
+              thead: ({ children }) => <thead>{children}</thead>,
+              tbody: ({ children }) => <tbody>{children}</tbody>,
+              tr: ({ children }) => (
+                <tr className="border-b border-border-subtle last:border-b-0">{children}</tr>
+              ),
               th: ({ children }) => (
-                <th className="border border-border-subtle px-2 py-1 text-left text-text-muted font-semibold">
+                <th className="px-3 py-2 text-left text-[10px] font-semibold uppercase tracking-[0.06em] text-text-muted whitespace-nowrap">
                   {children}
                 </th>
               ),
               td: ({ children }) => (
-                <td className="border border-border-subtle px-2 py-1 text-text-secondary">{children}</td>
+                <td className="px-3 py-2 text-text-primary whitespace-nowrap">{children}</td>
               ),
-              h1: ({ children }) => <h1 className="my-2 text-[15px] font-semibold">{children}</h1>,
-              h2: ({ children }) => <h2 className="my-2 text-[14px] font-semibold">{children}</h2>,
-              h3: ({ children }) => <h3 className="my-2 text-[13px] font-semibold">{children}</h3>,
+              h1: ({ children }) => (
+                <h1 className="mt-5 mb-2 text-[16px] font-semibold text-text-primary first:mt-0">
+                  {children}
+                </h1>
+              ),
+              h2: ({ children }) => (
+                <h2 className="mt-5 mb-2 text-[14px] font-semibold text-text-primary first:mt-0">
+                  {children}
+                </h2>
+              ),
+              h3: ({ children }) => (
+                <h3 className="mt-4 mb-1.5 text-[13px] font-semibold text-text-primary first:mt-0">
+                  {children}
+                </h3>
+              ),
+              h4: ({ children }) => (
+                <h4 className="mt-3 mb-1 text-[12px] font-semibold uppercase tracking-[0.06em] text-text-muted first:mt-0">
+                  {children}
+                </h4>
+              ),
             }}
           >
             {message.content}

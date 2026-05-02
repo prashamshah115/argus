@@ -3,7 +3,7 @@ import { useChatContext } from '@/contexts/chat-context';
 import { useAgentSettings } from '@/hooks/use-agent-settings';
 import { MessageList } from './message-list';
 import { ChatInput } from './chat-input';
-import { UsageFooter } from './usage-footer';
+import { ChatBottomBar } from './chat-bottom-bar';
 import { cn } from '@/lib/utils';
 
 interface ChatShellProps {
@@ -16,63 +16,10 @@ export function ChatShell({ variant, onOpenSettings, onClose }: ChatShellProps) 
   const chat = useChatContext();
   const { data: settings } = useAgentSettings();
 
-  const modelLabel = settings?.selectedModelId ?? 'Pick a model';
   const noKey = !(settings?.hasApiKey ?? false);
 
   return (
     <div className="flex h-full flex-col bg-surface-primary">
-      {/* Header */}
-      <div className="flex h-12 shrink-0 items-center gap-2 border-b border-border-subtle bg-surface-secondary px-3">
-        <span className="text-[10px] uppercase tracking-[0.08em] text-text-muted font-semibold">
-          ASSISTANT
-        </span>
-        <span className="ml-2 truncate font-mono text-[11px] text-text-secondary">
-          {modelLabel}
-        </span>
-        <div className="ml-auto flex items-center gap-1">
-          <button
-            type="button"
-            onClick={chat.clear}
-            aria-label="Clear conversation"
-            disabled={chat.messages.length === 0}
-            className={cn(
-              'flex h-7 w-7 items-center justify-center rounded-md',
-              'text-text-muted hover:text-text-secondary hover:bg-surface-hover',
-              'disabled:opacity-30 disabled:pointer-events-none',
-              'transition-colors duration-[120ms] cursor-pointer',
-            )}
-          >
-            <Trash2 size={14} strokeWidth={1.8} />
-          </button>
-          <button
-            type="button"
-            onClick={onOpenSettings}
-            aria-label="Open settings"
-            className={cn(
-              'flex h-7 w-7 items-center justify-center rounded-md',
-              'text-text-muted hover:text-text-secondary hover:bg-surface-hover',
-              'transition-colors duration-[120ms] cursor-pointer',
-            )}
-          >
-            <Settings size={14} strokeWidth={1.8} />
-          </button>
-          {variant === 'dock' && onClose && (
-            <button
-              type="button"
-              onClick={onClose}
-              aria-label="Close panel"
-              className={cn(
-                'flex h-7 w-7 items-center justify-center rounded-md',
-                'text-text-muted hover:text-text-secondary hover:bg-surface-hover',
-                'transition-colors duration-[120ms] cursor-pointer',
-              )}
-            >
-              <X size={14} strokeWidth={1.8} />
-            </button>
-          )}
-        </div>
-      </div>
-
       {/* Body */}
       {noKey ? (
         <div className="flex-1 flex items-center justify-center px-6">
@@ -84,7 +31,10 @@ export function ChatShell({ variant, onOpenSettings, onClose }: ChatShellProps) 
             <button
               type="button"
               onClick={onOpenSettings}
-              className="rounded-md bg-accent px-3 py-1.5 text-[12px] text-white hover:bg-accent-dim transition-colors duration-[120ms] cursor-pointer"
+              className={cn(
+                'rounded-md bg-accent px-3 py-1.5 text-[12px] text-white',
+                'hover:bg-accent-dim transition-colors duration-[120ms] cursor-pointer',
+              )}
             >
               Open Settings
             </button>
@@ -98,7 +48,7 @@ export function ChatShell({ variant, onOpenSettings, onClose }: ChatShellProps) 
         />
       )}
 
-      {/* Input */}
+      {/* Input — transparent container so the page background shows through */}
       <ChatInput
         variant={variant}
         streaming={chat.streaming}
@@ -107,8 +57,20 @@ export function ChatShell({ variant, onOpenSettings, onClose }: ChatShellProps) 
         onCancel={chat.cancel}
       />
 
-      {/* Footer */}
-      <UsageFooter usage={chat.usage} />
+      {/* Compact action / status row replaces the old top header + footer.
+          Holds model name, clear, settings, close (dock only) + usage stats. */}
+      <ChatBottomBar
+        variant={variant}
+        modelLabel={settings?.selectedModelId ?? null}
+        usage={chat.usage}
+        canClear={chat.messages.length > 0}
+        onClear={chat.clear}
+        onOpenSettings={onOpenSettings}
+        onClose={variant === 'dock' ? onClose : undefined}
+        clearIcon={<Trash2 size={12} strokeWidth={1.8} />}
+        settingsIcon={<Settings size={12} strokeWidth={1.8} />}
+        closeIcon={<X size={12} strokeWidth={1.8} />}
+      />
     </div>
   );
 }
