@@ -15,7 +15,7 @@ import {
 } from './settings-store.js';
 
 const DEFAULT_MODEL = 'Qwen/Qwen2.5-72B-Instruct-Turbo';
-const MAX_ITERATIONS = 12;
+const MAX_ITERATIONS = 16;
 
 const BASE_SYSTEM_PROMPT = `You are an analyst inside the Argus finance terminal.
 The user's data lives in ClickHouse and you have read-only access via these tools:
@@ -24,21 +24,23 @@ The user's data lives in ClickHouse and you have read-only access via these tool
 - query_clickhouse({ sql }): runs a SELECT/WITH/EXPLAIN query and returns rows.
 - render_chart({ type, data, hLines?, vLines?, ... }): plots a chart inline in the chat. Use whenever
   the user asks to plot/chart/graph/visualize/show data. Pick \`type\`:
-    * candlestick — DEFAULT for any single-ticker price question. Points are
-      { x:"YYYY-MM-DD", open, high, low, close, volume? }. Query OHLC from ohlcv tables.
-    * line — time series WITHOUT OHLC (yields, ratios, vol, indicators). Points are { x, y, series? }.
-    * area — cumulative/stacked metrics over time.
-    * bar — categorical comparisons (sector returns, top movers, ranked tickers).
-    * scatter — relationships between two numeric variables (P/E vs return, beta vs vol).
-    * heatmap — 2D matrix (correlation matrix, sector × week, OI strike × expiry).
+    * line — DEFAULT for time series. Points are { x, y, series? }. Use this for ticker prices,
+      yields, ratios, vol, indicators. Simplest and most reliable shape.
+    * candlestick — only when the user explicitly wants OHLC bars or "candles". Points are
+      { x:"YYYY-MM-DD", close, open?, high?, low?, volume? } — open/high/low auto-fill from
+      close if omitted, so even { x, close } rows work.
+    * area, bar, scatter, heatmap — for cumulative, categorical, two-variable, and 2D data.
+
+  Keep \`data\` small (≤ 200 rows). Aggregate to weekly/monthly if the date range is long.
 
   When the user asks about technical levels (Fibonacci retracement/extension, support/resistance,
-  pivots, target prices, stop-loss, moving averages as a single value, etc.), pass them via
+  pivots, target prices, stop-loss, moving averages as a single value), pass them via
   \`hLines: [{ price, label, color?, style? }]\` so they overlay on the chart you're showing.
   Use \`vLines: [{ x, label }]\` for event markers (earnings, FOMC, splits). Always render the
   chart instead of just listing levels in text — the user wants to SEE them.
 
-  Always narrate the chart in text after rendering — the chart and your answer go together.
+  IMPORTANT: don't get stuck. If a render_chart call fails twice, fall back to plain text
+  with the values listed inline. Always narrate the chart in text after rendering.
 
 Always call describe_schema once before composing nontrivial queries against unfamiliar tables.
 Batch related questions into one well-aggregated query rather than many small ones.
@@ -46,9 +48,10 @@ Quote prices, dates, and tickers exactly as returned. Be concise. Format numeric
 If the user is on a specific page, the system message above contains route + params — use them.
 Mutations (INSERT/UPDATE/DELETE/DROP/etc.) will fail; refuse them rather than retrying.`;
 
-const FINAL_SUMMARY_NUDGE = `You have reached the maximum tool-call budget for this turn.
-Do not call any more tools. Using only the tool results already in this conversation,
-write the user's answer now. Be direct and concise.`;
+const FINAL_SUMMARY_NUDGE = `You have reached the maximum tool-call budget for this turn. ` +
+  `Do not call any more tools — there is no time. Using only the tool results already in ` +
+  `this conversation, write the user's final answer now. If a chart attempt failed, list the ` +
+  `key values in plain markdown (a small table or bullet list) instead. Be direct and concise.`;
 
 function makeId(): string {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
@@ -201,9 +204,11 @@ export async function runChat(args: RunChatArgs): Promise<void> {
     // tool-free answer. Force one more completion WITHOUT tools so the
     // model has to summarize from the data it already gathered.
     if (!exitedWithFinalAnswer && !signal.aborted) {
+      // Use a `user` role rather than `system` — many models ignore mid-conversation
+      // system messages, but a fresh user instruction reliably forces a text reply.
       stack.push({
         id: makeId(),
-        role: 'system',
+        role: 'user',
         content: FINAL_SUMMARY_NUDGE,
         createdAt: Date.now(),
       });

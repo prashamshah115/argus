@@ -208,10 +208,34 @@ const VALID_CHART_TYPES = new Set<ChartType>([
   'candlestick',
   'heatmap',
 ]);
-const MAX_CHART_POINTS = 500;
+// Tightened from 500: models stall when emitting ~10k tokens of JSON tool args.
+// 200 daily bars = ~9 months which is plenty for inline chat charts.
+const MAX_CHART_POINTS = 200;
 
 function isFiniteNumber(v: unknown): v is number {
   return typeof v === 'number' && Number.isFinite(v);
+}
+
+/**
+ * Coerce candlestick rows into full OHLC. If only `close` (or `value`) is
+ * present, fill open/high/low with the same value so the chart still renders
+ * (as a flat tick) instead of failing validation. Models often have only one
+ * price column and would otherwise iterate-and-fail repeatedly.
+ */
+function normalizeCandle(p: Record<string, unknown>): Record<string, unknown> {
+  const close =
+    isFiniteNumber(p.close)
+      ? p.close
+      : isFiniteNumber(p.value)
+        ? p.value
+        : isFiniteNumber(p.y)
+          ? p.y
+          : undefined;
+  if (!isFiniteNumber(close)) return p;
+  const open = isFiniteNumber(p.open) ? p.open : close;
+  const high = isFiniteNumber(p.high) ? p.high : Math.max(open, close);
+  const low = isFiniteNumber(p.low) ? p.low : Math.min(open, close);
+  return { ...p, open, high, low, close };
 }
 
 function runRenderChart(
@@ -229,8 +253,18 @@ function runRenderChart(
   }
   if (data.length > MAX_CHART_POINTS) {
     throw new ToolExecutionError(
-      `render_chart: too many points (${data.length}). Max ${MAX_CHART_POINTS}; aggregate first.`,
+      `render_chart: too many points (${data.length}). Max ${MAX_CHART_POINTS}; aggregate by week/month or shorten the date range.`,
     );
+  }
+
+  // Mutate candle rows in place to fill missing OHL fields. Cheap; happens once.
+  if ((type as ChartType) === 'candlestick') {
+    for (let i = 0; i < data.length; i++) {
+      const p = data[i];
+      if (p && typeof p === 'object') {
+        data[i] = normalizeCandle(p as Record<string, unknown>);
+      }
+    }
   }
 
   // Sample a few items and validate the shape based on `type`.
@@ -246,15 +280,16 @@ function runRenderChart(
       case 'candlestick':
         if (typeof obj.x !== 'string') {
           throw new ToolExecutionError(
-            `render_chart[candlestick]: data[${i}].x must be a "YYYY-MM-DD" date string.`,
+            `render_chart[candlestick]: data[${i}].x must be a date string. ` +
+              `If you only have a single price column (e.g. close), pass it as \`close\` ` +
+              `and open/high/low will be auto-filled. Or use type="line" instead.`,
           );
         }
-        for (const key of ['open', 'high', 'low', 'close']) {
-          if (!isFiniteNumber(obj[key])) {
-            throw new ToolExecutionError(
-              `render_chart[candlestick]: data[${i}].${key} must be a finite number.`,
-            );
-          }
+        if (!isFiniteNumber(obj.close)) {
+          throw new ToolExecutionError(
+            `render_chart[candlestick]: data[${i}].close is required. ` +
+              `Pass at minimum { x, close } per row — open/high/low will auto-fill from close.`,
+          );
         }
         break;
       case 'heatmap':
