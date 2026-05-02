@@ -85,7 +85,11 @@ export const TOOL_DEFS: ToolDefinition[] = [
             type: 'string',
             enum: ['number', 'percent', 'currency', 'compact'],
             description:
-              'How to format y-axis ticks and tooltip values. percent = multiply by 100 + "%". currency = "$N". compact = 1.2k / 3.4M. number = raw.',
+              'How to format y-axis ticks and tooltip values. ' +
+              'percent: append "%" suffix WITHOUT multiplying — pass values already in percent units (4.32 → "4.32%"). ' +
+              'currency: "$N" with k/M/B suffix at scale. ' +
+              'compact: k/M/B suffix without "$". ' +
+              'number: raw locale-formatted (default).',
           },
         },
         required: ['type', 'data'],

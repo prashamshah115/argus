@@ -42,7 +42,9 @@ function formatValue(value: number, format: YFormat | undefined): string {
   if (!Number.isFinite(value)) return '—';
   switch (format) {
     case 'percent':
-      return `${(value * 100).toFixed(2)}%`;
+      // Treat the value as already-in-percent units (4.32 → "4.32%").
+      // Most finance data (yields, inflation rates) comes that way.
+      return `${value.toFixed(2)}%`;
     case 'currency':
       if (Math.abs(value) >= 1_000_000_000)
         return `$${(value / 1_000_000_000).toFixed(2)}B`;
@@ -164,6 +166,20 @@ export function ChatChart({ args }: ChatChartProps) {
         tickLine={false}
         tickFormatter={(v: number) => formatValue(v, yFormat)}
         width={56}
+        // Auto-fit the y-domain to the data range with a small padding so the
+        // line isn't pinned to the top/bottom edges. Recharts' default forces 0
+        // into the domain which crushes lines that hover in a narrow band.
+        domain={[
+          (dataMin: number) => {
+            const pad = Math.max(Math.abs(dataMin) * 0.05, 1e-6);
+            return Number.isFinite(dataMin) ? Number((dataMin - pad).toFixed(6)) : 0;
+          },
+          (dataMax: number) => {
+            const pad = Math.max(Math.abs(dataMax) * 0.05, 1e-6);
+            return Number.isFinite(dataMax) ? Number((dataMax + pad).toFixed(6)) : 1;
+          },
+        ]}
+        allowDecimals
         label={
           yLabel
             ? {
@@ -249,7 +265,7 @@ export function ChatChart({ args }: ChatChartProps) {
         </div>
       )}
       <div className="px-2 py-2">
-        <ResponsiveContainer width="100%" height={220}>
+        <ResponsiveContainer width="100%" height={300}>
           {type === 'bar' ? (
             <BarChart data={rows} margin={{ top: 6, right: 12, bottom: 6, left: 0 }}>
               {sharedCommon}
