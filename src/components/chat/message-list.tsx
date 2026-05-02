@@ -14,30 +14,53 @@ interface MessageListProps {
 
 type RenderItem =
   | { kind: 'message'; message: ChatMessage; isLast: boolean }
-  | { kind: 'tool_run'; toolCalls: ToolCall[]; key: string };
+  | {
+      kind: 'tool_run';
+      toolCalls: ToolCall[];
+      commentary: string[];
+      key: string;
+    };
 
+/**
+ * Walk visible messages and collapse runs of assistant messages that contain
+ * tool calls into a single visual cluster. If those messages also carry text
+ * pre-amble ("Let me check..."), keep it as commentary lines on the cluster
+ * so it doesn't fragment the chat into many full-width bubbles between tool
+ * calls.
+ *
+ * Only assistant messages with content but NO tool calls (the actual final
+ * answer) render as their own MessageBubble.
+ */
 function buildRenderItems(visible: ChatMessage[]): RenderItem[] {
   const out: RenderItem[] = [];
-  let buffer: ToolCall[] = [];
+  let toolBuffer: ToolCall[] = [];
+  let commentaryBuffer: string[] = [];
   let bufferKey = '';
 
   const flush = () => {
-    if (buffer.length === 0) return;
-    out.push({ kind: 'tool_run', toolCalls: buffer, key: `tools_${bufferKey}` });
-    buffer = [];
+    if (toolBuffer.length === 0 && commentaryBuffer.length === 0) return;
+    out.push({
+      kind: 'tool_run',
+      toolCalls: toolBuffer,
+      commentary: commentaryBuffer,
+      key: `tools_${bufferKey}`,
+    });
+    toolBuffer = [];
+    commentaryBuffer = [];
     bufferKey = '';
   };
 
   for (let i = 0; i < visible.length; i++) {
     const m = visible[i]!;
-    const isToolOnly =
-      m.role === 'assistant' &&
-      m.content.trim() === '' &&
-      (m.toolCalls?.length ?? 0) > 0;
+    const hasTools = (m.toolCalls?.length ?? 0) > 0;
+    const hasContent = m.content.trim() !== '';
 
-    if (isToolOnly) {
-      if (buffer.length === 0) bufferKey = m.id;
-      for (const tc of m.toolCalls!) buffer.push(tc);
+    // Assistant turn that emitted tool calls — fold into the running cluster
+    // (with any pre-amble text moved to commentary).
+    if (m.role === 'assistant' && hasTools) {
+      if (toolBuffer.length === 0 && commentaryBuffer.length === 0) bufferKey = m.id;
+      if (hasContent) commentaryBuffer.push(m.content.trim());
+      for (const tc of m.toolCalls!) toolBuffer.push(tc);
       continue;
     }
 
@@ -59,27 +82,27 @@ const SUGGESTIONS: Suggestion[] = [
   {
     text: 'Show me top SPY put/call ratio days this week',
     icon: <Activity size={13} strokeWidth={1.8} />,
-    color: 'text-chart-2', // purple
+    color: 'text-chart-2',
   },
   {
     text: 'Which tickers hit 52-week highs today?',
     icon: <TrendingUp size={13} strokeWidth={1.8} />,
-    color: 'text-chart-3', // emerald
+    color: 'text-chart-3',
   },
   {
     text: 'Plot the 10y Treasury yield over the last 6 months',
     icon: <Globe size={13} strokeWidth={1.8} />,
-    color: 'text-chart-7', // cyan
+    color: 'text-chart-7',
   },
   {
     text: 'How does NVDA IV compare to its 90-day realized vol?',
     icon: <Layers size={13} strokeWidth={1.8} />,
-    color: 'text-chart-4', // amber
+    color: 'text-chart-4',
   },
   {
     text: 'Which sectors led performance this week?',
     icon: <BarChart3 size={13} strokeWidth={1.8} />,
-    color: 'text-chart-8', // pink
+    color: 'text-chart-8',
   },
 ];
 
@@ -159,7 +182,7 @@ export function MessageList({ messages, streaming, variant = 'dock' }: MessageLi
     <div ref={ref} className="flex-1 overflow-y-auto">
       <div
         className={cn(
-          'mx-auto flex flex-col',
+          'mx-auto flex min-w-0 flex-col',
           variant === 'page' ? 'max-w-3xl px-6 py-6 gap-4' : 'px-3 py-4 gap-3',
         )}
       >
@@ -172,6 +195,7 @@ export function MessageList({ messages, streaming, variant = 'dock' }: MessageLi
                 key={item.key}
                 toolCalls={item.toolCalls}
                 toolResults={toolResults}
+                commentary={item.commentary}
               />
             );
           }

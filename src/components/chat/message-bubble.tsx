@@ -27,9 +27,9 @@ export function MessageBubble({ message, toolResults, streaming = false }: Messa
   const hasTools = (message.toolCalls?.length ?? 0) > 0;
 
   return (
-    <div className="flex flex-col gap-2">
+    <div className="flex min-w-0 flex-col gap-2">
       {hasContent && (
-        <div className="text-[13px] text-text-secondary leading-[1.65]">
+        <div className="min-w-0 text-[13px] text-text-secondary leading-[1.65]">
           <ReactMarkdown
             remarkPlugins={[remarkGfm]}
             components={{
@@ -48,7 +48,7 @@ export function MessageBubble({ message, toolResults, streaming = false }: Messa
                 );
                 if (inline) {
                   return (
-                    <code className="rounded-sm bg-surface-hover px-1 py-0.5 font-mono text-[12px] text-accent">
+                    <code className="rounded-sm bg-surface-hover px-1 py-0.5 font-mono text-[12px] text-accent break-words">
                       {children}
                     </code>
                   );
@@ -59,7 +59,9 @@ export function MessageBubble({ message, toolResults, streaming = false }: Messa
                   </code>
                 );
               },
-              pre: ({ children }) => <pre className="my-3 overflow-x-auto">{children}</pre>,
+              pre: ({ children }) => (
+                <pre className="my-3 max-w-full overflow-x-auto">{children}</pre>
+              ),
               ul: ({ children }) => (
                 <ul className="my-2 ml-5 list-disc space-y-1 marker:text-text-muted">
                   {children}
