@@ -198,6 +198,32 @@ function RechartsRenderer({ type, data, xLabel, yLabel, yFormat }: RechartsRende
   const { rows, seriesKeys } = useMemo(() => pivot(data), [data]);
   const scatterGroups = useMemo(() => groupBySeries(data), [data]);
 
+  // Pre-compute a STABLE [min, max] domain. Recharts ≥ 3.x recurses into
+  // RenderedTicksReporter on every prop change; passing fresh inline
+  // domain functions per render triggers a setState loop and crashes
+  // ("Maximum update depth exceeded"). A memoized array prevents that.
+  const yDomain = useMemo<[number, number]>(() => {
+    let min = Infinity;
+    let max = -Infinity;
+    for (const row of rows) {
+      for (const k of seriesKeys) {
+        const v = row[k];
+        if (typeof v === 'number' && Number.isFinite(v)) {
+          if (v < min) min = v;
+          if (v > max) max = v;
+        }
+      }
+    }
+    if (!Number.isFinite(min) || !Number.isFinite(max)) return [0, 1];
+    if (min === max) {
+      const bump = Math.max(Math.abs(min) * 0.05, 1);
+      return [Number((min - bump).toFixed(6)), Number((max + bump).toFixed(6))];
+    }
+    const span = max - min;
+    const pad = Math.max(span * 0.05, 1e-6);
+    return [Number((min - pad).toFixed(6)), Number((max + pad).toFixed(6))];
+  }, [rows, seriesKeys]);
+
   if (rows.length === 0 || seriesKeys.length === 0) {
     return (
       <div className="text-[11px] text-text-muted">Empty chart data</div>
@@ -237,16 +263,7 @@ function RechartsRenderer({ type, data, xLabel, yLabel, yFormat }: RechartsRende
       tickLine={false}
       tickFormatter={(v: number) => formatValue(v, yFormat)}
       width={56}
-      domain={[
-        (dataMin: number) => {
-          const pad = Math.max(Math.abs(dataMin) * 0.05, 1e-6);
-          return Number.isFinite(dataMin) ? Number((dataMin - pad).toFixed(6)) : 0;
-        },
-        (dataMax: number) => {
-          const pad = Math.max(Math.abs(dataMax) * 0.05, 1e-6);
-          return Number.isFinite(dataMax) ? Number((dataMax + pad).toFixed(6)) : 1;
-        },
-      ]}
+      domain={yDomain}
       allowDecimals
       label={
         yLabel
