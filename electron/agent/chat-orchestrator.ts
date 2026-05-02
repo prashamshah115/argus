@@ -115,6 +115,8 @@ export async function runChat(args: RunChatArgs): Promise<void> {
 
   let exitedWithFinalAnswer = false;
   let producedAnyText = false;
+  let lastFinalContent = '';
+  let lastFinishReason = '';
 
   try {
     for (let iteration = 0; iteration < MAX_ITERATIONS; iteration++) {
@@ -141,6 +143,8 @@ export async function runChat(args: RunChatArgs): Promise<void> {
           totalUsage.contextTokens = usage.promptTokens;
         },
       });
+
+      lastFinishReason = result.finishReason;
 
       if (result.toolCalls.length > 0) {
         // Append the assistant's tool-call turn so the model can see its own request.
@@ -196,20 +200,39 @@ export async function runChat(args: RunChatArgs): Promise<void> {
         content: result.contentText,
         createdAt: Date.now(),
       });
+      lastFinalContent = result.contentText;
       exitedWithFinalAnswer = true;
       break;
     }
 
-    // We hit the iteration cap without the model producing a final
-    // tool-free answer. Force one more completion WITHOUT tools so the
-    // model has to summarize from the data it already gathered.
-    if (!exitedWithFinalAnswer && !signal.aborted) {
+    // Trigger fallback if:
+    //  (a) we hit the iteration cap without ever exiting cleanly, OR
+    //  (b) we exited cleanly but the model returned an EMPTY final answer
+    //      (silent giveup — no tool calls and no text). Without this branch
+    //      the user sees nothing past the tool cluster, since the renderer
+    //      drops trailing empty assistant placeholders on `done`.
+    const silentExit =
+      exitedWithFinalAnswer && lastFinalContent.trim() === '';
+    const truncatedExit = lastFinishReason === 'length';
+    const needFallback = !signal.aborted && (!exitedWithFinalAnswer || silentExit || truncatedExit);
+
+    if (needFallback) {
       // Use a `user` role rather than `system` — many models ignore mid-conversation
       // system messages, but a fresh user instruction reliably forces a text reply.
+      const nudge = silentExit
+        ? `Your previous response was empty. Please write the answer now using the tool ` +
+          `results above. If a chart attempt failed, list the key values inline as plain ` +
+          `markdown (a small table or bullet list). Be direct and concise.`
+        : truncatedExit
+          ? `Your previous response was truncated mid-output. Please answer the original ` +
+            `question concisely in plain text — no large tool payloads. If you were trying ` +
+            `to render a big chart, just list the key values instead.`
+          : FINAL_SUMMARY_NUDGE;
+
       stack.push({
         id: makeId(),
         role: 'user',
-        content: FINAL_SUMMARY_NUDGE,
+        content: nudge,
         createdAt: Date.now(),
       });
 
@@ -238,7 +261,7 @@ export async function runChat(args: RunChatArgs): Promise<void> {
           type: 'error',
           code: 'NO_ANSWER',
           message:
-            'Hit the tool-call budget and the model returned no summary. Try a more specific question.',
+            'The model returned no answer. Try a more specific question or switch models.',
         });
         return;
       }
