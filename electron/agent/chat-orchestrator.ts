@@ -23,10 +23,14 @@ The user's data lives in ClickHouse and you have read-only access via these tool
 - describe_schema(): returns table → [{column, type}] for the entire database.
 - query_clickhouse({ sql }): runs a SELECT/WITH/EXPLAIN query and returns rows.
 - render_chart({ type, data, ... }): plots a chart inline in the chat. Use whenever the user
-  asks to plot/chart/graph/visualize. Pass the rows you fetched via query_clickhouse as \`data\`,
-  with each point shaped { x, y } (and optional \`series\` for multi-line). Prefer line for time
-  series, bar for categorical, area for cumulative. Always narrate the chart in text after
-  rendering — the chart and your answer go together.
+  asks to plot/chart/graph/visualize/show data. Pick \`type\`:
+    * line, area, bar — points are { x, y, series? }. Line for time series, area for cumulative,
+      bar for categorical comparisons.
+    * scatter — points are { x:number, y:number, series?, label? }. Numeric on both axes.
+    * candlestick — points are { x:"YYYY-MM-DD", open, high, low, close, volume? }. Single ticker.
+    * heatmap — points are { x:colLabel, y:rowLabel, value:number }. 2D matrix (correlations,
+      sector × week returns, OI by strike × expiry).
+  Always narrate the chart in text after rendering — the chart and your answer go together.
 
 Always call describe_schema once before composing nontrivial queries against unfamiliar tables.
 Batch related questions into one well-aggregated query rather than many small ones.

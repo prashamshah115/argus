@@ -9,25 +9,31 @@ import {
   Legend,
   Line,
   ResponsiveContainer,
+  Scatter,
+  ScatterChart,
   Tooltip,
   XAxis,
   YAxis,
+  ZAxis,
 } from 'recharts';
 import { CHART_THEME } from '@/lib/chart-theme';
 import { cn } from '@/lib/utils';
+import { ChatChartCandlestick, type CandlePoint } from './chat-chart-candlestick';
+import { ChatChartHeatmap, type HeatPoint } from './chat-chart-heatmap';
 
-type ChartType = 'line' | 'bar' | 'area';
+type ChartType = 'line' | 'bar' | 'area' | 'scatter' | 'candlestick' | 'heatmap';
 type YFormat = 'number' | 'percent' | 'currency' | 'compact';
 
 interface ChartPoint {
   x: string | number;
   y: number;
   series?: string;
+  label?: string;
 }
 
 export interface ChatChartArgs {
   type: ChartType;
-  data: ChartPoint[];
+  data: ChartPoint[] | CandlePoint[] | HeatPoint[];
   title?: string;
   xLabel?: string;
   yLabel?: string;
@@ -43,7 +49,6 @@ function formatValue(value: number, format: YFormat | undefined): string {
   switch (format) {
     case 'percent':
       // Treat the value as already-in-percent units (4.32 → "4.32%").
-      // Most finance data (yields, inflation rates) comes that way.
       return `${value.toFixed(2)}%`;
     case 'currency':
       if (Math.abs(value) >= 1_000_000_000)
@@ -67,7 +72,6 @@ function formatValue(value: number, format: YFormat | undefined): string {
 
 function formatXTick(value: unknown): string {
   if (typeof value === 'string') {
-    // Trim ISO date strings to MMM-DD for readability when they look like a date
     if (/^\d{4}-\d{2}-\d{2}/.test(value)) return value.slice(5, 10);
     return value;
   }
@@ -80,11 +84,6 @@ interface PivotedShape {
   seriesKeys: string[];
 }
 
-/**
- * Pivot the flat ChartPoint[] into the wide shape Recharts expects:
- * - Single-series  → [{ x, value: y }, ...] keyed on "value"
- * - Multi-series   → [{ x, [seriesA]: y, [seriesB]: y, ... }, ...]
- */
 function pivot(data: ChartPoint[]): PivotedShape {
   const hasSeries = data.some((p) => p.series !== undefined);
   if (!hasSeries) {
@@ -118,104 +117,235 @@ function pivot(data: ChartPoint[]): PivotedShape {
   return { rows, seriesKeys };
 }
 
+const PLOT_HEIGHT = 300;
+
 export function ChatChart({ args }: ChatChartProps) {
   const { type, data, title, xLabel, yLabel, yFormat } = args;
 
+  // ── Specialized renderers (different libs) ────────────────────────
+  if (type === 'candlestick') {
+    return (
+      <ChartCard title={title}>
+        <div className="px-2 py-2">
+          <ChatChartCandlestick data={data as CandlePoint[]} height={PLOT_HEIGHT} />
+        </div>
+      </ChartCard>
+    );
+  }
+
+  if (type === 'heatmap') {
+    return (
+      <ChartCard title={title}>
+        <div className="px-3 py-3">
+          <ChatChartHeatmap
+            data={data as HeatPoint[]}
+            xLabel={xLabel}
+            yLabel={yLabel}
+          />
+        </div>
+      </ChartCard>
+    );
+  }
+
+  // ── Recharts-driven types: line, area, bar, scatter ────────────────
+  return (
+    <ChartCard title={title}>
+      <div className="px-2 py-2">
+        <RechartsRenderer
+          type={type}
+          data={data as ChartPoint[]}
+          xLabel={xLabel}
+          yLabel={yLabel}
+          yFormat={yFormat}
+        />
+      </div>
+    </ChartCard>
+  );
+}
+
+interface ChartCardProps {
+  title?: string;
+  children: React.ReactNode;
+}
+
+function ChartCard({ title, children }: ChartCardProps) {
+  return (
+    <div
+      className={cn(
+        'my-2 overflow-hidden rounded-lg border border-border-subtle bg-surface-secondary',
+      )}
+    >
+      {title && (
+        <div className="border-b border-border-subtle px-3 py-2 text-[12px] font-semibold text-text-primary">
+          {title}
+        </div>
+      )}
+      {children}
+    </div>
+  );
+}
+
+interface RechartsRendererProps {
+  type: 'line' | 'bar' | 'area' | 'scatter';
+  data: ChartPoint[];
+  xLabel?: string;
+  yLabel?: string;
+  yFormat?: YFormat;
+}
+
+function RechartsRenderer({ type, data, xLabel, yLabel, yFormat }: RechartsRendererProps) {
+  // All hooks at the top — React rules of hooks require unconditional calls.
   const { rows, seriesKeys } = useMemo(() => pivot(data), [data]);
+  const scatterGroups = useMemo(() => groupBySeries(data), [data]);
 
   if (rows.length === 0 || seriesKeys.length === 0) {
     return (
-      <div className="my-2 rounded-lg border border-border-subtle bg-surface-secondary px-3 py-2 text-[11px] text-text-muted">
-        Empty chart data
-      </div>
+      <div className="text-[11px] text-text-muted">Empty chart data</div>
     );
   }
 
   const showLegend = seriesKeys.length > 1;
 
-  const sharedCommon = (
-    <>
-      <CartesianGrid
-        stroke={CHART_THEME.grid.stroke}
-        strokeWidth={CHART_THEME.grid.strokeWidth}
-        vertical={false}
-      />
-      <XAxis
-        dataKey="x"
-        tick={CHART_THEME.axis.tick}
-        axisLine={false}
-        tickLine={false}
-        tickFormatter={formatXTick}
-        interval="preserveStartEnd"
-        minTickGap={28}
-        label={
-          xLabel
-            ? {
-                value: xLabel,
-                position: 'insideBottom',
-                offset: -2,
-                fill: CHART_THEME.surface.textMuted,
-                fontSize: 10,
-              }
-            : undefined
-        }
-      />
-      <YAxis
-        tick={CHART_THEME.axis.tick}
-        axisLine={false}
-        tickLine={false}
-        tickFormatter={(v: number) => formatValue(v, yFormat)}
-        width={56}
-        // Auto-fit the y-domain to the data range with a small padding so the
-        // line isn't pinned to the top/bottom edges. Recharts' default forces 0
-        // into the domain which crushes lines that hover in a narrow band.
-        domain={[
-          (dataMin: number) => {
-            const pad = Math.max(Math.abs(dataMin) * 0.05, 1e-6);
-            return Number.isFinite(dataMin) ? Number((dataMin - pad).toFixed(6)) : 0;
-          },
-          (dataMax: number) => {
-            const pad = Math.max(Math.abs(dataMax) * 0.05, 1e-6);
-            return Number.isFinite(dataMax) ? Number((dataMax + pad).toFixed(6)) : 1;
-          },
-        ]}
-        allowDecimals
-        label={
-          yLabel
-            ? {
-                value: yLabel,
-                angle: -90,
-                position: 'insideLeft',
-                fill: CHART_THEME.surface.textMuted,
-                fontSize: 10,
-                style: { textAnchor: 'middle' },
-              }
-            : undefined
-        }
-      />
-      <Tooltip
-        contentStyle={CHART_THEME.tooltip.contentStyle}
-        labelStyle={CHART_THEME.tooltip.labelStyle}
-        cursor={CHART_THEME.cursor.line}
-        formatter={(value, name) => [
-          typeof value === 'number' ? formatValue(value, yFormat) : String(value ?? ''),
-          name as string,
-        ]}
-      />
-      {showLegend && (
-        <Legend
-          iconType="rect"
-          iconSize={8}
-          wrapperStyle={{
-            fontSize: '10px',
-            fontFamily: CHART_THEME.fonts.sans,
-            color: CHART_THEME.surface.textSecondary,
-            paddingTop: 6,
-          }}
-        />
-      )}
-    </>
+  // Common axis config — used by line/area/bar; scatter overrides x type.
+  const xAxis = (
+    <XAxis
+      dataKey="x"
+      tick={CHART_THEME.axis.tick}
+      axisLine={false}
+      tickLine={false}
+      tickFormatter={formatXTick}
+      interval="preserveStartEnd"
+      minTickGap={28}
+      label={
+        xLabel
+          ? {
+              value: xLabel,
+              position: 'insideBottom',
+              offset: -2,
+              fill: CHART_THEME.surface.textMuted,
+              fontSize: 10,
+            }
+          : undefined
+      }
+    />
   );
+
+  const yAxis = (
+    <YAxis
+      tick={CHART_THEME.axis.tick}
+      axisLine={false}
+      tickLine={false}
+      tickFormatter={(v: number) => formatValue(v, yFormat)}
+      width={56}
+      domain={[
+        (dataMin: number) => {
+          const pad = Math.max(Math.abs(dataMin) * 0.05, 1e-6);
+          return Number.isFinite(dataMin) ? Number((dataMin - pad).toFixed(6)) : 0;
+        },
+        (dataMax: number) => {
+          const pad = Math.max(Math.abs(dataMax) * 0.05, 1e-6);
+          return Number.isFinite(dataMax) ? Number((dataMax + pad).toFixed(6)) : 1;
+        },
+      ]}
+      allowDecimals
+      label={
+        yLabel
+          ? {
+              value: yLabel,
+              angle: -90,
+              position: 'insideLeft',
+              fill: CHART_THEME.surface.textMuted,
+              fontSize: 10,
+              style: { textAnchor: 'middle' },
+            }
+          : undefined
+      }
+    />
+  );
+
+  const grid = (
+    <CartesianGrid
+      stroke={CHART_THEME.grid.stroke}
+      strokeWidth={CHART_THEME.grid.strokeWidth}
+      vertical={false}
+    />
+  );
+
+  const tooltip = (
+    <Tooltip
+      contentStyle={CHART_THEME.tooltip.contentStyle}
+      labelStyle={CHART_THEME.tooltip.labelStyle}
+      cursor={CHART_THEME.cursor.line}
+      formatter={(value, name) => [
+        typeof value === 'number' ? formatValue(value, yFormat) : String(value ?? ''),
+        name as string,
+      ]}
+    />
+  );
+
+  const legend = showLegend ? (
+    <Legend
+      iconType="rect"
+      iconSize={8}
+      wrapperStyle={{
+        fontSize: '10px',
+        fontFamily: CHART_THEME.fonts.sans,
+        color: CHART_THEME.surface.textSecondary,
+        paddingTop: 6,
+      }}
+    />
+  ) : null;
+
+  if (type === 'scatter') {
+    // Scatter expects each series as its own <Scatter data={...} />.
+    return (
+      <ResponsiveContainer width="100%" height={PLOT_HEIGHT}>
+        <ScatterChart margin={{ top: 6, right: 12, bottom: 6, left: 0 }}>
+          {grid}
+          <XAxis
+            type="number"
+            dataKey="x"
+            tick={CHART_THEME.axis.tick}
+            axisLine={false}
+            tickLine={false}
+            tickFormatter={(v: number) => formatValue(v, 'number')}
+            domain={['auto', 'auto']}
+            label={
+              xLabel
+                ? {
+                    value: xLabel,
+                    position: 'insideBottom',
+                    offset: -2,
+                    fill: CHART_THEME.surface.textMuted,
+                    fontSize: 10,
+                  }
+                : undefined
+            }
+          />
+          {yAxis}
+          <ZAxis range={[40, 40]} />
+          <Tooltip
+            contentStyle={CHART_THEME.tooltip.contentStyle}
+            labelStyle={CHART_THEME.tooltip.labelStyle}
+            cursor={{ strokeDasharray: '4 3', stroke: CHART_THEME.surface.accent }}
+            formatter={(value, name) => [
+              typeof value === 'number' ? formatValue(value, yFormat) : String(value ?? ''),
+              name as string,
+            ]}
+          />
+          {legend}
+          {scatterGroups.map((g, i) => (
+            <Scatter
+              key={g.label}
+              name={g.label}
+              data={g.points}
+              fill={CHART_THEME.series[i % CHART_THEME.series.length]!}
+            />
+          ))}
+        </ScatterChart>
+      </ResponsiveContainer>
+    );
+  }
 
   const renderSeries = () =>
     seriesKeys.map((key, i) => {
@@ -254,36 +384,53 @@ export function ChatChart({ args }: ChatChartProps) {
     });
 
   return (
-    <div
-      className={cn(
-        'my-2 overflow-hidden rounded-lg border border-border-subtle bg-surface-secondary',
+    <ResponsiveContainer width="100%" height={PLOT_HEIGHT}>
+      {type === 'bar' ? (
+        <BarChart data={rows} margin={{ top: 6, right: 12, bottom: 6, left: 0 }}>
+          {grid}
+          {xAxis}
+          {yAxis}
+          {tooltip}
+          {legend}
+          {renderSeries()}
+        </BarChart>
+      ) : type === 'area' ? (
+        <AreaChart data={rows} margin={{ top: 6, right: 12, bottom: 6, left: 0 }}>
+          {grid}
+          {xAxis}
+          {yAxis}
+          {tooltip}
+          {legend}
+          {renderSeries()}
+        </AreaChart>
+      ) : (
+        <ComposedChart data={rows} margin={{ top: 6, right: 12, bottom: 6, left: 0 }}>
+          {grid}
+          {xAxis}
+          {yAxis}
+          {tooltip}
+          {legend}
+          {renderSeries()}
+        </ComposedChart>
       )}
-    >
-      {title && (
-        <div className="border-b border-border-subtle px-3 py-2 text-[12px] font-semibold text-text-primary">
-          {title}
-        </div>
-      )}
-      <div className="px-2 py-2">
-        <ResponsiveContainer width="100%" height={300}>
-          {type === 'bar' ? (
-            <BarChart data={rows} margin={{ top: 6, right: 12, bottom: 6, left: 0 }}>
-              {sharedCommon}
-              {renderSeries()}
-            </BarChart>
-          ) : type === 'area' ? (
-            <AreaChart data={rows} margin={{ top: 6, right: 12, bottom: 6, left: 0 }}>
-              {sharedCommon}
-              {renderSeries()}
-            </AreaChart>
-          ) : (
-            <ComposedChart data={rows} margin={{ top: 6, right: 12, bottom: 6, left: 0 }}>
-              {sharedCommon}
-              {renderSeries()}
-            </ComposedChart>
-          )}
-        </ResponsiveContainer>
-      </div>
-    </div>
+    </ResponsiveContainer>
   );
+}
+
+interface ScatterGroup {
+  label: string;
+  points: { x: number; y: number; label?: string }[];
+}
+
+function groupBySeries(data: ChartPoint[]): ScatterGroup[] {
+  const map = new Map<string, ScatterGroup>();
+  for (const p of data) {
+    const label = p.series ?? 'value';
+    const group = map.get(label) ?? { label, points: [] };
+    if (typeof p.x === 'number' && typeof p.y === 'number') {
+      group.points.push({ x: p.x, y: p.y, label: p.label });
+    }
+    map.set(label, group);
+  }
+  return Array.from(map.values());
 }
