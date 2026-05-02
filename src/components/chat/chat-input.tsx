@@ -95,9 +95,10 @@ export function ChatInput({
             aria-label="Send message"
             className={cn(
               'shrink-0 flex h-7 w-7 items-center justify-center rounded-md',
-              'bg-accent text-white hover:bg-accent-dim',
-              'disabled:opacity-40 disabled:pointer-events-none',
-              'transition-colors duration-[120ms] cursor-pointer',
+              'bg-accent text-white',
+              'hover:bg-accent-dim hover:shadow-[0_0_14px_rgba(91,140,255,0.45)]',
+              'disabled:opacity-40 disabled:pointer-events-none disabled:hover:shadow-none',
+              'transition-all duration-[150ms] cursor-pointer',
             )}
           >
             <ArrowUp size={14} strokeWidth={2.2} />

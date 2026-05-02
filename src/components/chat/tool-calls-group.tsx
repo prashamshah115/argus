@@ -53,8 +53,15 @@ export function ToolCallsGroup({ toolCalls, toolResults }: ToolCallsGroupProps) 
 
   const { ok, errors, pending } = summarize(toolCalls, toolResults);
 
+  const isRunning = pending > 0;
+
   return (
-    <div className="my-1 rounded-lg border border-border-subtle bg-surface-tertiary">
+    <div
+      className={cn(
+        'my-1 rounded-lg border bg-surface-tertiary transition-colors duration-[200ms]',
+        isRunning ? 'border-accent/40' : 'border-border-subtle',
+      )}
+    >
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
@@ -68,12 +75,24 @@ export function ToolCallsGroup({ toolCalls, toolResults }: ToolCallsGroupProps) 
         ) : (
           <ChevronRight size={12} strokeWidth={1.8} className="shrink-0 text-text-muted" />
         )}
-        <Wrench size={12} strokeWidth={1.8} className="shrink-0 text-accent" />
+        <Wrench
+          size={12}
+          strokeWidth={1.8}
+          className={cn(
+            'shrink-0',
+            isRunning ? 'text-accent animate-pulse' : 'text-accent',
+          )}
+        />
         <span className="font-mono text-[11px] text-text-secondary">
           {toolCalls.length} tool calls
         </span>
         <div className="ml-auto flex items-center gap-2 font-mono text-[10px] uppercase tracking-[0.06em]">
-          {pending > 0 && <span className="text-text-muted">{pending} running</span>}
+          {pending > 0 && (
+            <span className="flex items-center gap-1 text-accent">
+              <span className="inline-block h-1.5 w-1.5 rounded-full bg-accent animate-pulse shadow-[0_0_6px_var(--color-accent)]" />
+              {pending} running
+            </span>
+          )}
           {ok > 0 && <span className="text-positive">{ok} ok</span>}
           {errors > 0 && <span className="text-negative">{errors} err</span>}
         </div>

@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef } from 'react';
+import { TrendingUp, Activity, Globe, Layers, BarChart3 } from 'lucide-react';
 import { MessageBubble } from './message-bubble';
 import { ToolCallsGroup } from './tool-calls-group';
+import { useChatContext } from '@/contexts/chat-context';
 import { cn } from '@/lib/utils';
 import type { ChatMessage, ToolCall } from '@/types/agent';
 
@@ -14,11 +16,6 @@ type RenderItem =
   | { kind: 'message'; message: ChatMessage; isLast: boolean }
   | { kind: 'tool_run'; toolCalls: ToolCall[]; key: string };
 
-/**
- * Group consecutive empty-content assistant messages whose only payload is
- * tool calls into a single visual cluster. The model often fires one tool per
- * iteration; without grouping the chat fills with N separate bubbles.
- */
 function buildRenderItems(visible: ChatMessage[]): RenderItem[] {
   const out: RenderItem[] = [];
   let buffer: ToolCall[] = [];
@@ -52,10 +49,89 @@ function buildRenderItems(visible: ChatMessage[]): RenderItem[] {
   return out;
 }
 
+interface Suggestion {
+  text: string;
+  icon: React.ReactNode;
+  color: string;
+}
+
+const SUGGESTIONS: Suggestion[] = [
+  {
+    text: 'Show me top SPY put/call ratio days this week',
+    icon: <Activity size={13} strokeWidth={1.8} />,
+    color: 'text-chart-2', // purple
+  },
+  {
+    text: 'Which tickers hit 52-week highs today?',
+    icon: <TrendingUp size={13} strokeWidth={1.8} />,
+    color: 'text-chart-3', // emerald
+  },
+  {
+    text: 'Plot the 10y Treasury yield over the last 6 months',
+    icon: <Globe size={13} strokeWidth={1.8} />,
+    color: 'text-chart-7', // cyan
+  },
+  {
+    text: 'How does NVDA IV compare to its 90-day realized vol?',
+    icon: <Layers size={13} strokeWidth={1.8} />,
+    color: 'text-chart-4', // amber
+  },
+  {
+    text: 'Which sectors led performance this week?',
+    icon: <BarChart3 size={13} strokeWidth={1.8} />,
+    color: 'text-chart-8', // pink
+  },
+];
+
+interface EmptyStateProps {
+  variant: 'dock' | 'page';
+  onPick: (text: string) => void;
+}
+
+function EmptyState({ variant, onPick }: EmptyStateProps) {
+  return (
+    <div
+      className={cn(
+        'flex items-center justify-center text-center',
+        variant === 'page' ? 'min-h-[60vh]' : 'min-h-[40vh]',
+      )}
+    >
+      <div className="w-full max-w-md space-y-5">
+        <div className="space-y-1.5">
+          <div className="font-display text-[20px] text-text-primary">Ask anything</div>
+          <p className="text-[12px] text-text-secondary leading-[1.6]">
+            Live ClickHouse access. Knows the page you're on.
+          </p>
+        </div>
+        <div className="flex flex-col gap-1.5">
+          {SUGGESTIONS.map((s) => (
+            <button
+              key={s.text}
+              type="button"
+              onClick={() => onPick(s.text)}
+              className={cn(
+                'group flex items-center gap-2.5 rounded-lg border border-border-subtle bg-surface-secondary',
+                'px-3 py-2 text-left',
+                'hover:border-border-default hover:bg-surface-tertiary',
+                'transition-colors duration-[120ms] cursor-pointer',
+              )}
+            >
+              <span className={cn('shrink-0', s.color)}>{s.icon}</span>
+              <span className="text-[12px] text-text-secondary group-hover:text-text-primary">
+                {s.text}
+              </span>
+            </button>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export function MessageList({ messages, streaming, variant = 'dock' }: MessageListProps) {
   const ref = useRef<HTMLDivElement | null>(null);
+  const { send } = useChatContext();
 
-  // Map tool result messages by their toolCallId so child bubbles can show them.
   const toolResults = useMemo(() => {
     const map = new Map<string, ChatMessage>();
     for (const m of messages) {
@@ -66,15 +142,12 @@ export function MessageList({ messages, streaming, variant = 'dock' }: MessageLi
     return map;
   }, [messages]);
 
-  // Auto-scroll to bottom on new content.
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
     el.scrollTop = el.scrollHeight;
   }, [messages, streaming]);
 
-  // Render only user + assistant messages directly; tool-result rows are paired
-  // into the bubbles that emitted them.
   const visible = useMemo(
     () => messages.filter((m) => m.role === 'user' || m.role === 'assistant'),
     [messages],
@@ -90,22 +163,7 @@ export function MessageList({ messages, streaming, variant = 'dock' }: MessageLi
           variant === 'page' ? 'max-w-3xl px-6 py-6 gap-4' : 'px-3 py-4 gap-3',
         )}
       >
-        {visible.length === 0 && (
-          <div
-            className={cn(
-              'flex items-center justify-center text-center',
-              variant === 'page' ? 'min-h-[60vh]' : 'min-h-[40vh]',
-            )}
-          >
-            <div className="max-w-sm space-y-2">
-              <div className="font-display text-[18px] text-text-primary">Ask anything</div>
-              <p className="text-[12px] text-text-secondary leading-[1.6]">
-                The agent can query ClickHouse for prices, financials, options, macro, and more.
-                It knows the page you're on.
-              </p>
-            </div>
-          </div>
-        )}
+        {visible.length === 0 && <EmptyState variant={variant} onPick={send} />}
 
         {items.map((item) => {
           if (item.kind === 'tool_run') {

@@ -15,7 +15,7 @@ export function MessageBubble({ message, toolResults, streaming = false }: Messa
   if (message.role === 'user') {
     return (
       <div className="flex justify-end">
-        <div className="max-w-[85%] rounded-xl bg-surface-secondary border border-border-subtle px-3.5 py-2 text-[13px] text-text-primary whitespace-pre-wrap">
+        <div className="max-w-[85%] rounded-xl bg-accent-glow border border-accent/20 px-3.5 py-2 text-[13px] text-text-primary whitespace-pre-wrap">
           {message.content}
         </div>
       </div>
@@ -141,10 +141,10 @@ export function MessageBubble({ message, toolResults, streaming = false }: Messa
         </div>
       )}
       {!hasContent && !hasTools && streaming && (
-        <div className="flex items-center gap-1 text-text-muted text-[13px]">
-          <span className="inline-block h-1 w-1 rounded-full bg-text-muted animate-pulse" />
-          <span className="inline-block h-1 w-1 rounded-full bg-text-muted animate-pulse [animation-delay:120ms]" />
-          <span className="inline-block h-1 w-1 rounded-full bg-text-muted animate-pulse [animation-delay:240ms]" />
+        <div className="flex items-center gap-1.5">
+          <span className="inline-block h-1.5 w-1.5 rounded-full bg-chart-1 animate-pulse shadow-[0_0_6px_var(--color-chart-1)]" />
+          <span className="inline-block h-1.5 w-1.5 rounded-full bg-chart-2 animate-pulse shadow-[0_0_6px_var(--color-chart-2)] [animation-delay:150ms]" />
+          <span className="inline-block h-1.5 w-1.5 rounded-full bg-chart-3 animate-pulse shadow-[0_0_6px_var(--color-chart-3)] [animation-delay:300ms]" />
         </div>
       )}
       {hasTools && (
