@@ -31,11 +31,21 @@ interface VLine {
   style?: 'solid' | 'dashed';
 }
 
+interface TrendLine {
+  from: { x: string | number; y: number };
+  to: { x: string | number; y: number };
+  label?: string;
+  color?: string;
+  style?: 'solid' | 'dashed';
+  extend?: boolean;
+}
+
 interface ChatCandlestickProps {
   data: CandlePoint[];
   height?: number;
   hLines?: HLine[];
   vLines?: VLine[];
+  trendLines?: TrendLine[];
 }
 
 /**
@@ -48,6 +58,7 @@ export function ChatChartCandlestick({
   height = 280,
   hLines,
   vLines,
+  trendLines,
 }: ChatCandlestickProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const chartRef = useRef<IChartApi | null>(null);
@@ -169,6 +180,42 @@ export function ChatChartCandlestick({
       );
     }
 
+    // ── Trend lines (downtrend, uptrend, channels, regression) ──
+    if (trendLines && trendLines.length > 0) {
+      const palette = CHART_THEME.series;
+      const lastBarTime = deduped.length > 0 ? deduped[deduped.length - 1]!.x.slice(0, 10) : null;
+      trendLines.forEach((tl, i) => {
+        const color = tl.color ?? palette[i % palette.length]!;
+        const fromTime = String(tl.from.x).slice(0, 10);
+        const toTime = String(tl.to.x).slice(0, 10);
+        const points: { time: Time; value: number }[] = [
+          { time: fromTime as Time, value: tl.from.y },
+          { time: toTime as Time, value: tl.to.y },
+        ];
+        // Project to right edge if extend.
+        if (tl.extend && lastBarTime && lastBarTime > toTime) {
+          const fromMs = Date.parse(fromTime);
+          const toMs = Date.parse(toTime);
+          const lastMs = Date.parse(lastBarTime);
+          if (Number.isFinite(fromMs) && Number.isFinite(toMs) && toMs !== fromMs) {
+            const slopePerMs = (tl.to.y - tl.from.y) / (toMs - fromMs);
+            const projectedY = tl.to.y + slopePerMs * (lastMs - toMs);
+            points.push({ time: lastBarTime as Time, value: projectedY });
+          }
+        }
+        const series = chart.addLineSeries({
+          color,
+          lineWidth: 2,
+          lineStyle: tl.style === 'solid' ? LineStyle.Solid : LineStyle.Dashed,
+          crosshairMarkerVisible: false,
+          priceLineVisible: false,
+          lastValueVisible: Boolean(tl.label),
+          title: tl.label,
+        });
+        series.setData(points);
+      });
+    }
+
     chart.timeScale().fitContent();
 
     const ro = new ResizeObserver((entries) => {
@@ -183,7 +230,7 @@ export function ChatChartCandlestick({
       chart.remove();
       chartRef.current = null;
     };
-  }, [data, height, hLines, vLines]);
+  }, [data, height, hLines, vLines, trendLines]);
 
   if (data.length === 0) {
     return (

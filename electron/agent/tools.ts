@@ -139,6 +139,45 @@ export const TOOL_DEFS: ToolDefinition[] = [
               required: ['x', 'label'],
             },
           },
+          trendLines: {
+            type: 'array',
+            description:
+              'Optional diagonal trend lines connecting two (x, y) anchors. ' +
+              'Use for downtrend lines (connect two swing highs), uptrend lines (two lows), ' +
+              'channel boundaries, regression lines, or any "from A to B" annotation. ' +
+              'Set `extend: true` to project the line forward to the right edge of the chart.',
+            items: {
+              type: 'object',
+              properties: {
+                from: {
+                  type: 'object',
+                  description: 'Start anchor.',
+                  properties: {
+                    x: { description: 'x value (date string or number).' },
+                    y: { type: 'number' },
+                  },
+                  required: ['x', 'y'],
+                },
+                to: {
+                  type: 'object',
+                  description: 'End anchor.',
+                  properties: {
+                    x: { description: 'x value (date string or number).' },
+                    y: { type: 'number' },
+                  },
+                  required: ['x', 'y'],
+                },
+                label: { type: 'string' },
+                color: { type: 'string' },
+                style: { type: 'string', enum: ['solid', 'dashed'] },
+                extend: {
+                  type: 'boolean',
+                  description: 'Extend the line forward to the chart\'s right edge (default: false).',
+                },
+              },
+              required: ['from', 'to'],
+            },
+          },
         },
         required: ['type', 'data'],
       },
@@ -357,6 +396,34 @@ function runRenderChart(
       }
       if (typeof v?.label !== 'string') {
         throw new ToolExecutionError(`render_chart: vLines[${i}].label must be a string.`);
+      }
+    }
+  }
+
+  const trendLines = (args as { trendLines?: unknown }).trendLines;
+  if (trendLines !== undefined) {
+    if (!Array.isArray(trendLines)) {
+      throw new ToolExecutionError('render_chart: `trendLines` must be an array.');
+    }
+    for (let i = 0; i < trendLines.length; i++) {
+      const t = trendLines[i] as {
+        from?: { x?: unknown; y?: unknown };
+        to?: { x?: unknown; y?: unknown };
+      };
+      if (!t?.from || !t?.to) {
+        throw new ToolExecutionError(
+          `render_chart: trendLines[${i}] must have both \`from\` and \`to\` anchors.`,
+        );
+      }
+      if (t.from.x === undefined || t.from.x === null || !isFiniteNumber(t.from.y)) {
+        throw new ToolExecutionError(
+          `render_chart: trendLines[${i}].from must be { x, y:number }.`,
+        );
+      }
+      if (t.to.x === undefined || t.to.x === null || !isFiniteNumber(t.to.y)) {
+        throw new ToolExecutionError(
+          `render_chart: trendLines[${i}].to must be { x, y:number }.`,
+        );
       }
     }
   }

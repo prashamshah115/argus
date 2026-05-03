@@ -47,6 +47,15 @@ export interface VLine {
   style?: 'solid' | 'dashed';
 }
 
+export interface TrendLine {
+  from: { x: string | number; y: number };
+  to: { x: string | number; y: number };
+  label?: string;
+  color?: string;
+  style?: 'solid' | 'dashed';
+  extend?: boolean;
+}
+
 export interface ChatChartArgs {
   type: ChartType;
   data: ChartPoint[] | CandlePoint[] | HeatPoint[];
@@ -56,6 +65,7 @@ export interface ChatChartArgs {
   yFormat?: YFormat;
   hLines?: HLine[];
   vLines?: VLine[];
+  trendLines?: TrendLine[];
 }
 
 interface ChatChartProps {
@@ -138,7 +148,7 @@ function pivot(data: ChartPoint[]): PivotedShape {
 const PLOT_HEIGHT = 300;
 
 export function ChatChart({ args }: ChatChartProps) {
-  const { type, data, title, xLabel, yLabel, yFormat, hLines, vLines } = args;
+  const { type, data, title, xLabel, yLabel, yFormat, hLines, vLines, trendLines } = args;
 
   // ── Specialized renderers (different libs) ────────────────────────
   if (type === 'candlestick') {
@@ -150,6 +160,7 @@ export function ChatChart({ args }: ChatChartProps) {
             height={PLOT_HEIGHT}
             hLines={hLines}
             vLines={vLines}
+            trendLines={trendLines}
           />
         </div>
       </ChartCard>
@@ -182,6 +193,7 @@ export function ChatChart({ args }: ChatChartProps) {
           yFormat={yFormat}
           hLines={hLines}
           vLines={vLines}
+          trendLines={trendLines}
         />
       </div>
     </ChartCard>
@@ -218,6 +230,7 @@ interface RechartsRendererProps {
   yFormat?: YFormat;
   hLines?: HLine[];
   vLines?: VLine[];
+  trendLines?: TrendLine[];
 }
 
 function RechartsRenderer({
@@ -228,6 +241,7 @@ function RechartsRenderer({
   yFormat,
   hLines,
   vLines,
+  trendLines,
 }: RechartsRendererProps) {
   // All hooks at the top — React rules of hooks require unconditional calls.
   const { rows, seriesKeys } = useMemo(() => pivot(data), [data]);
@@ -258,6 +272,16 @@ function RechartsRenderer({
         }
       }
     }
+    if (trendLines) {
+      for (const t of trendLines) {
+        for (const v of [t.from.y, t.to.y]) {
+          if (Number.isFinite(v)) {
+            if (v < min) min = v;
+            if (v > max) max = v;
+          }
+        }
+      }
+    }
     if (!Number.isFinite(min) || !Number.isFinite(max)) return [0, 1];
     if (min === max) {
       const bump = Math.max(Math.abs(min) * 0.05, 1);
@@ -266,7 +290,7 @@ function RechartsRenderer({
     const span = max - min;
     const pad = Math.max(span * 0.05, 1e-6);
     return [Number((min - pad).toFixed(6)), Number((max + pad).toFixed(6))];
-  }, [rows, seriesKeys, hLines]);
+  }, [rows, seriesKeys, hLines, trendLines]);
 
   if (rows.length === 0 || seriesKeys.length === 0) {
     return (
@@ -403,6 +427,55 @@ function RechartsRenderer({
       );
     });
 
+  const renderTrendLines = () =>
+    (trendLines ?? []).map((t, i) => {
+      const color = t.color ?? CHART_THEME.series[i % CHART_THEME.series.length]!;
+      // Compute the segment endpoints. For extend, project the line forward to
+      // the last x in the data.
+      let endX = t.to.x;
+      let endY = t.to.y;
+      if (t.extend && rows.length > 0) {
+        const lastX = rows[rows.length - 1]?.x;
+        const fromXNum = typeof t.from.x === 'number' ? t.from.x : Date.parse(String(t.from.x));
+        const toXNum = typeof t.to.x === 'number' ? t.to.x : Date.parse(String(t.to.x));
+        const lastXNum = typeof lastX === 'number' ? lastX : Date.parse(String(lastX));
+        if (
+          Number.isFinite(fromXNum) &&
+          Number.isFinite(toXNum) &&
+          Number.isFinite(lastXNum) &&
+          toXNum !== fromXNum &&
+          lastXNum > toXNum
+        ) {
+          const slope = (t.to.y - t.from.y) / (toXNum - fromXNum);
+          endY = t.to.y + slope * (lastXNum - toXNum);
+          endX = lastX as string | number;
+        }
+      }
+      return (
+        <ReferenceLine
+          key={`t-${i}`}
+          stroke={color}
+          strokeWidth={1.4}
+          strokeDasharray={t.style === 'solid' ? undefined : '4 3'}
+          ifOverflow="extendDomain"
+          segment={[
+            { x: t.from.x, y: t.from.y },
+            { x: endX, y: endY },
+          ]}
+        >
+          {t.label && (
+            <Label
+              value={t.label}
+              position="insideTopRight"
+              fill={color}
+              fontSize={10}
+              fontFamily={CHART_THEME.fonts.mono}
+            />
+          )}
+        </ReferenceLine>
+      );
+    });
+
   if (type === 'scatter') {
     // Scatter expects each series as its own <Scatter data={...} />.
     return (
@@ -442,6 +515,7 @@ function RechartsRenderer({
           />
           {legend}
           {renderHLines()}
+          {renderTrendLines()}
           {scatterGroups.map((g, i) => (
             <Scatter
               key={g.label}
@@ -502,6 +576,7 @@ function RechartsRenderer({
           {legend}
           {renderHLines()}
           {renderVLines()}
+          {renderTrendLines()}
           {renderSeries()}
         </BarChart>
       ) : type === 'area' ? (
@@ -513,6 +588,7 @@ function RechartsRenderer({
           {legend}
           {renderHLines()}
           {renderVLines()}
+          {renderTrendLines()}
           {renderSeries()}
         </AreaChart>
       ) : (
@@ -524,6 +600,7 @@ function RechartsRenderer({
           {legend}
           {renderHLines()}
           {renderVLines()}
+          {renderTrendLines()}
           {renderSeries()}
         </ComposedChart>
       )}

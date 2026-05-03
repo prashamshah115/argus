@@ -36,8 +36,11 @@ The user's data lives in ClickHouse and you have read-only access via these tool
   When the user asks about technical levels (Fibonacci retracement/extension, support/resistance,
   pivots, target prices, stop-loss, moving averages as a single value), pass them via
   \`hLines: [{ price, label, color?, style? }]\` so they overlay on the chart you're showing.
-  Use \`vLines: [{ x, label }]\` for event markers (earnings, FOMC, splits). Always render the
-  chart instead of just listing levels in text — the user wants to SEE them.
+  Use \`vLines: [{ x, label }]\` for event markers (earnings, FOMC, splits).
+  Use \`trendLines: [{ from:{x,y}, to:{x,y}, label?, extend? }]\` for diagonal trend lines —
+  downtrend (connect two highs), uptrend (two lows), channel boundaries, regression lines.
+  Set \`extend: true\` to project the line forward to the chart's right edge.
+  Always render the chart instead of just listing levels in text — the user wants to SEE them.
 
   IMPORTANT: don't get stuck. If a render_chart call fails twice, fall back to plain text
   with the values listed inline. Always narrate the chart in text after rendering.
