@@ -13,6 +13,7 @@ import {
   getSelectedModelId,
   getSystemPromptOverride,
 } from './settings-store.js';
+import { getServiceClient } from '../supabase.js';
 
 const DEFAULT_MODEL = 'Qwen/Qwen2.5-72B-Instruct-Turbo';
 const MAX_ITERATIONS = 16;
@@ -74,8 +75,110 @@ interface RunChatArgs {
   client: DataPlatClient;
 }
 
+// ---------------------------------------------------------------------------
+// Persistence helpers — service-role only (caller is auth-gated upstream)
+// ---------------------------------------------------------------------------
+
+async function persistenceUpsertSession(sessionId: string, userId: string): Promise<void> {
+  const svc = getServiceClient();
+  const { error } = await svc
+    .from('chat_sessions')
+    .upsert({ id: sessionId, user_id: userId }, { onConflict: 'id', ignoreDuplicates: true });
+  if (error) {
+    console.error('[orchestrator] upsert session error', error);
+  }
+}
+
+async function persistenceInsertUserMessage(
+  sessionId: string,
+  userId: string,
+  text: string,
+): Promise<void> {
+  const svc = getServiceClient();
+  const { error } = await svc.from('chat_messages').insert({
+    session_id: sessionId,
+    user_id: userId,
+    role: 'user',
+    content: { text },
+  });
+  if (error) {
+    console.error('[orchestrator] insert user message error', error);
+  }
+}
+
+async function persistenceMaybeSetTitle(
+  sessionId: string,
+  userId: string,
+  text: string,
+): Promise<void> {
+  const svc = getServiceClient();
+  const title = text.slice(0, 60);
+  const { error } = await svc
+    .from('chat_sessions')
+    .update({ title })
+    .eq('id', sessionId)
+    .eq('user_id', userId)
+    .is('title', null);
+  if (error) {
+    console.error('[orchestrator] set title error', error);
+  }
+}
+
+async function persistenceInsertAssistantTurn(
+  sessionId: string,
+  userId: string,
+  events: ChatStreamEvent[],
+): Promise<void> {
+  const svc = getServiceClient();
+  const { error } = await svc.from('chat_messages').insert({
+    session_id: sessionId,
+    user_id: userId,
+    role: 'assistant',
+    content: { events },
+  });
+  if (error) {
+    console.error('[orchestrator] insert assistant turn error', error);
+  }
+  // Touch updated_at on the session (set_updated_at trigger fires on any update)
+  const { error: touchErr } = await svc
+    .from('chat_sessions')
+    .update({ updated_at: new Date().toISOString() })
+    .eq('id', sessionId)
+    .eq('user_id', userId);
+  if (touchErr) {
+    console.error('[orchestrator] touch updated_at error', touchErr);
+  }
+}
+
+// ---------------------------------------------------------------------------
+
 export async function runChat(args: RunChatArgs): Promise<void> {
   const { userId, sessionId, messages, pageContext, signal, send, client } = args;
+
+  // ------------------------------------------------------------------
+  // Persistence: ensure session exists and record the user's new turn
+  // before calling Together so we never lose the message if streaming fails.
+  // ------------------------------------------------------------------
+  const lastUserMessage = [...messages].reverse().find((m) => m.role === 'user');
+  const userText = lastUserMessage?.content ?? '';
+
+  await persistenceUpsertSession(sessionId, userId);
+  if (userText) {
+    await Promise.all([
+      persistenceInsertUserMessage(sessionId, userId, userText),
+      persistenceMaybeSetTitle(sessionId, userId, userText),
+    ]);
+  }
+
+  // Collect assistant events as they stream so we can write one row at the end.
+  const assistantEvents: ChatStreamEvent[] = [];
+
+  // Wrap send() to intercept events for collection.
+  const originalSend = send;
+  const collectingSend = (event: ChatStreamEvent): void => {
+    assistantEvents.push(event);
+    originalSend(event);
+  };
 
   const apiKey = await getApiKey(userId);
   if (!apiKey) {
@@ -126,7 +229,7 @@ export async function runChat(args: RunChatArgs): Promise<void> {
   try {
     for (let iteration = 0; iteration < MAX_ITERATIONS; iteration++) {
       if (signal.aborted) {
-        send({ sessionId, type: 'error', code: 'CANCELED', message: 'Cancelled by user' });
+        collectingSend({ sessionId, type: 'error', code: 'CANCELED', message: 'Cancelled by user' });
         return;
       }
 
@@ -138,7 +241,7 @@ export async function runChat(args: RunChatArgs): Promise<void> {
         signal,
         onText: (delta) => {
           producedAnyText = true;
-          send({ sessionId, type: 'text', delta });
+          collectingSend({ sessionId, type: 'text', delta });
         },
         onUsage: (usage) => {
           totalUsage.promptTokens += usage.promptTokens;
@@ -155,7 +258,7 @@ export async function runChat(args: RunChatArgs): Promise<void> {
       // emitted raw <tool_call> blocks in content), tell the renderer to
       // replace what it already showed with the cleaned text.
       if (result.suppressedTextDeltas) {
-        send({ sessionId, type: 'text_replace', content: result.contentText });
+        collectingSend({ sessionId, type: 'text_replace', content: result.contentText });
       }
 
       if (result.toolCalls.length > 0) {
@@ -170,7 +273,7 @@ export async function runChat(args: RunChatArgs): Promise<void> {
 
         // Execute each tool call and stream results back.
         for (const tc of result.toolCalls) {
-          send({ sessionId, type: 'tool_start', toolCall: tc });
+          collectingSend({ sessionId, type: 'tool_start', toolCall: tc });
 
           let toolResult: unknown;
           let toolError: string | undefined;
@@ -185,7 +288,7 @@ export async function runChat(args: RunChatArgs): Promise<void> {
                   : String(err);
           }
 
-          send({
+          collectingSend({
             sessionId,
             type: 'tool_result',
             toolCallId: tc.id,
@@ -256,7 +359,7 @@ export async function runChat(args: RunChatArgs): Promise<void> {
         signal,
         onText: (delta) => {
           producedAnyText = true;
-          send({ sessionId, type: 'text', delta });
+          collectingSend({ sessionId, type: 'text', delta });
         },
         onUsage: (usage) => {
           totalUsage.promptTokens += usage.promptTokens;
@@ -268,7 +371,7 @@ export async function runChat(args: RunChatArgs): Promise<void> {
       });
 
       if (!final.contentText.trim() && !producedAnyText) {
-        send({
+        collectingSend({
           sessionId,
           type: 'error',
           code: 'NO_ANSWER',
@@ -286,16 +389,32 @@ export async function runChat(args: RunChatArgs): Promise<void> {
         (totalUsage.promptTokens / 1_000_000) * model.inputCostPer1M +
         (totalUsage.completionTokens / 1_000_000) * model.outputCostPer1M;
     }
-    send({ sessionId, type: 'usage', usage: totalUsage });
-    send({ sessionId, type: 'done' });
+    collectingSend({ sessionId, type: 'usage', usage: totalUsage });
+    collectingSend({ sessionId, type: 'done' });
+
+    // Persist the full assistant turn once streaming completes successfully.
+    await persistenceInsertAssistantTurn(sessionId, userId, assistantEvents);
   } catch (err) {
     const isAbort =
       (err instanceof Error && err.name === 'AbortError') || signal.aborted;
     if (isAbort) {
-      send({ sessionId, type: 'error', code: 'CANCELED', message: 'Cancelled by user' });
+      // Still persist whatever was captured before the abort.
+      const cancelEvent: ChatStreamEvent = {
+        sessionId,
+        type: 'error',
+        code: 'CANCELED',
+        message: 'Cancelled by user',
+      };
+      assistantEvents.push(cancelEvent);
+      originalSend(cancelEvent);
+      await persistenceInsertAssistantTurn(sessionId, userId, assistantEvents);
       return;
     }
     const message = err instanceof Error ? err.message : String(err);
-    send({ sessionId, type: 'error', message });
+    const errEvent: ChatStreamEvent = { sessionId, type: 'error', message };
+    assistantEvents.push(errEvent);
+    originalSend(errEvent);
+    // Persist partial turn so the user sees what happened on reload.
+    await persistenceInsertAssistantTurn(sessionId, userId, assistantEvents);
   }
 }
