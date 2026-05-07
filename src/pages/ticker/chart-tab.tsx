@@ -20,6 +20,17 @@ const OVERLAYS = [
 
 type OverlayKey = (typeof OVERLAYS)[number]['key'];
 
+/** Daily, weekly, monthly, and longer aggregations all use date-only times. */
+function isDailyOrCoarser(interval: OHLCVInterval): boolean {
+  return interval === '1d'
+    || interval === '1w'
+    || interval === '1mo'
+    || interval === '3mo'
+    || interval === '1y'
+    || interval === '5y'
+    || interval === 'max';
+}
+
 export function ChartTab({ ticker, bars, interval }: ChartTabProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const chartRef = useRef<IChartApi | null>(null);
@@ -53,13 +64,15 @@ export function ChartTab({ ticker, bars, interval }: ChartTabProps) {
         vertLine: { color: '#5b8cff', width: 1, style: 2, labelBackgroundColor: '#5b8cff' },
         horzLine: { color: '#5b8cff', width: 1, style: 2, labelBackgroundColor: '#5b8cff' },
       },
-      timeScale: { borderColor: '#252a36', timeVisible: interval !== '1d', secondsVisible: false },
+      timeScale: { borderColor: '#252a36', timeVisible: !isDailyOrCoarser(interval), secondsVisible: false },
       rightPriceScale: { borderColor: '#252a36' },
     });
     chartRef.current = chart;
 
     const toTime = (b: OHLCVBar) =>
-      (interval === '1d' ? b.time.slice(0, 10) : Math.floor(new Date(b.time).getTime() / 1000)) as import('lightweight-charts').Time;
+      (isDailyOrCoarser(interval)
+        ? b.time.slice(0, 10)
+        : Math.floor(new Date(b.time).getTime() / 1000)) as import('lightweight-charts').Time;
 
     const seen = new Set<string | number>();
     const deduped = bars.filter((b) => {
