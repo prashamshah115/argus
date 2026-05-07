@@ -8,6 +8,8 @@ const { contextBridge, ipcRenderer } = require('electron');
  * does not support ESM import statements.
  */
 
+const ALLOWED_EVENT_CHANNELS = ['argus:agent:event'];
+
 const ALLOWED_CHANNELS = [
   'argus:ohlcv:get',
   'argus:ohlcv:multi',
@@ -96,6 +98,17 @@ const ALLOWED_CHANNELS = [
   'argus:commodities:seasonality',
   'argus:commodities:ratios',
   'argus:status:ping',
+  // ── Agent ──────────────────────────────────────────────────────
+  'argus:agent:settings',
+  'argus:agent:set-key',
+  'argus:agent:clear-key',
+  'argus:agent:set-model',
+  'argus:agent:set-prompt',
+  'argus:agent:models',
+  'argus:agent:refresh-models',
+  'argus:agent:status',
+  'argus:agent:start',
+  'argus:agent:cancel',
 ];
 
 contextBridge.exposeInMainWorld('argus', {
@@ -104,5 +117,15 @@ contextBridge.exposeInMainWorld('argus', {
       return Promise.reject(new Error(`IPC channel not allowed: ${channel}`));
     }
     return ipcRenderer.invoke(channel, data);
+  },
+  subscribe: (channel: string, listener: (payload: unknown) => void): (() => void) => {
+    if (!ALLOWED_EVENT_CHANNELS.includes(channel)) {
+      throw new Error(`IPC event channel not allowed: ${channel}`);
+    }
+    const wrapped = (_event: unknown, payload: unknown) => listener(payload);
+    ipcRenderer.on(channel, wrapped);
+    return () => {
+      ipcRenderer.removeListener(channel, wrapped);
+    };
   },
 });
