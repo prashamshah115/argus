@@ -1,4 +1,9 @@
-import 'dotenv/config';
+import dotenv from 'dotenv';
+// .env.local wins over .env (Next.js / Vite convention).
+// Order matters: dotenv.config does not override already-set vars by default.
+dotenv.config({ path: '.env.local' });
+dotenv.config({ path: '.env' });
+
 import { serve } from '@hono/node-server';
 import app from './index.js';
 
