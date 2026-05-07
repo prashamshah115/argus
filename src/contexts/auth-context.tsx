@@ -6,11 +6,19 @@ import { supabase } from '@/lib/supabase';
 // Types
 // ---------------------------------------------------------------------------
 
+export interface AuthResult {
+  error: string | null;
+  needsEmailConfirmation?: boolean;
+}
+
 interface AuthContextValue {
   session: Session | null;
   user: User | null;
   loading: boolean;
-  signInWithEmail: (email: string) => Promise<{ error: string | null }>;
+  signInWithPassword: (email: string, password: string) => Promise<AuthResult>;
+  signUpWithPassword: (email: string, password: string) => Promise<AuthResult>;
+  sendMagicLink: (email: string) => Promise<AuthResult>;
+  resetPassword: (email: string) => Promise<AuthResult>;
   signOut: () => Promise<void>;
 }
 
@@ -33,15 +41,15 @@ export function AuthProvider({ children }: AuthProviderProps) {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    // Load existing session on mount
-    supabase.auth.getSession().then(({ data }) => {
-      setSession(data.session);
-      setLoading(false);
-    }).catch(() => {
-      setLoading(false);
-    });
+    supabase.auth.getSession()
+      .then(({ data }) => {
+        setSession(data.session);
+        setLoading(false);
+      })
+      .catch(() => {
+        setLoading(false);
+      });
 
-    // Subscribe to auth state changes
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, nextSession) => {
       setSession(nextSession);
     });
@@ -51,15 +59,38 @@ export function AuthProvider({ children }: AuthProviderProps) {
     };
   }, []);
 
-  const signInWithEmail = async (email: string): Promise<{ error: string | null }> => {
-    const { error } = await supabase.auth.signInWithOtp({
+  const signInWithPassword = async (email: string, password: string): Promise<AuthResult> => {
+    const { error } = await supabase.auth.signInWithPassword({ email, password });
+    return { error: error?.message ?? null };
+  };
+
+  const signUpWithPassword = async (email: string, password: string): Promise<AuthResult> => {
+    const { data, error } = await supabase.auth.signUp({
       email,
+      password,
       options: {
         emailRedirectTo: window.location.origin,
       },
     });
     if (error) return { error: error.message };
-    return { error: null };
+    // If "Confirm email" is enabled in Supabase, we get back a user but no session.
+    const needsEmailConfirmation = Boolean(data.user) && !data.session;
+    return { error: null, needsEmailConfirmation };
+  };
+
+  const sendMagicLink = async (email: string): Promise<AuthResult> => {
+    const { error } = await supabase.auth.signInWithOtp({
+      email,
+      options: { emailRedirectTo: window.location.origin },
+    });
+    return { error: error?.message ?? null };
+  };
+
+  const resetPassword = async (email: string): Promise<AuthResult> => {
+    const { error } = await supabase.auth.resetPasswordForEmail(email, {
+      redirectTo: `${window.location.origin}/reset-password`,
+    });
+    return { error: error?.message ?? null };
   };
 
   const signOut = async (): Promise<void> => {
@@ -70,7 +101,10 @@ export function AuthProvider({ children }: AuthProviderProps) {
     session,
     user: session?.user ?? null,
     loading,
-    signInWithEmail,
+    signInWithPassword,
+    signUpWithPassword,
+    sendMagicLink,
+    resetPassword,
     signOut,
   };
 
