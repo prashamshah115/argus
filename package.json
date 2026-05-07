@@ -20,11 +20,12 @@
     "typecheck": "tsc --noEmit && tsc -p tsconfig.electron.json --noEmit && tsc -p api/tsconfig.json --noEmit && tsc -p tests/tsconfig.json --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
+    "sync:sdk": "rm -rf packages/dataplat-sdk/dist && cp -r ../argus-dataplat/sdk/dist packages/dataplat-sdk/dist && echo 'SDK synced — commit packages/dataplat-sdk/dist'",
     "package": "npm run build && electron-forge package",
     "make": "npm run build && electron-forge make"
   },
   "dependencies": {
-    "@dataplat/sdk": "file:../argus-dataplat/sdk",
+    "@dataplat/sdk": "file:./packages/dataplat-sdk",
     "@hono/node-server": "^1.13.0",
     "@supabase/ssr": "^0.5.0",
     "@supabase/supabase-js": "^2.46.0",

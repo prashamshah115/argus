@@ -4,3 +4,7 @@ dist-electron/
 .env
 .env.local
 *.log
+
+# Vendored @dataplat/sdk dist must be checked in so Vercel can resolve
+# the file: link without access to the sibling argus-dataplat/ repo.
+!packages/dataplat-sdk/dist/
