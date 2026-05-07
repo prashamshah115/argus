@@ -45,7 +45,10 @@ export function ChatShell({ variant, onOpenSettings, onClose }: ChatShellProps) 
         {/* New chat */}
         <button
           type="button"
-          onClick={chat.newSession}
+          onClick={() => {
+            setSessionListOpen(false);
+            chat.newSession();
+          }}
           aria-label="New chat"
           title="New chat"
           className={cn(
@@ -83,6 +86,7 @@ export function ChatShell({ variant, onOpenSettings, onClose }: ChatShellProps) 
         <div className="absolute inset-x-0 top-[40px] z-20 h-[calc(100%-40px)] overflow-hidden border-b border-border-subtle bg-surface-primary">
           <ChatSessionList
             className="h-full"
+            onAfterAction={() => setSessionListOpen(false)}
           />
         </div>
       )}

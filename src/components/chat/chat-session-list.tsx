@@ -217,11 +217,27 @@ function SessionRow({ session, isActive, onSelect }: SessionRowProps) {
 
 interface ChatSessionListProps {
   className?: string;
+  /**
+   * Called after the user selects a session, creates a new one, or otherwise
+   * triggers an action that should return them to the active chat. The chat
+   * shell uses this to dismiss the session-list overlay.
+   */
+  onAfterAction?: () => void;
 }
 
-export function ChatSessionList({ className }: ChatSessionListProps) {
+export function ChatSessionList({ className, onAfterAction }: ChatSessionListProps) {
   const { data: sessions, isLoading } = useChatSessions();
   const { currentSessionId, switchSession, newSession } = useChatContext();
+
+  const handleSwitch = (id: string) => {
+    switchSession(id);
+    onAfterAction?.();
+  };
+
+  const handleNew = () => {
+    newSession();
+    onAfterAction?.();
+  };
 
   return (
     <div className={cn('flex flex-col', className)}>
@@ -232,7 +248,7 @@ export function ChatSessionList({ className }: ChatSessionListProps) {
         </span>
         <button
           type="button"
-          onClick={newSession}
+          onClick={handleNew}
           aria-label="New chat"
           title="New chat"
           className={cn(
@@ -269,7 +285,7 @@ export function ChatSessionList({ className }: ChatSessionListProps) {
                 key={session.id}
                 session={session}
                 isActive={session.id === currentSessionId}
-                onSelect={() => switchSession(session.id)}
+                onSelect={() => handleSwitch(session.id)}
               />
             ))}
           </div>
