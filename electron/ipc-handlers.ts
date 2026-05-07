@@ -87,6 +87,75 @@ import {
   getCommoditySpreads,
   getCommoditySeasonality,
   getCommodityRatios,
+  // ── v2 Premium domains ─────────────────────────────────────────
+  getAnalystEstimates,
+  getPriceTargetConsensus,
+  getPriceTargetChanges,
+  getAnalystGrades,
+  getAnalystGradesConsensus,
+  getEarningsCalendar,
+  getEarningsSurprises,
+  getUpcomingEarnings,
+  getCOTReports,
+  getCOTReportLatest,
+  getCOTSymbols,
+  getCOTReportsBySector,
+  getCOTNetPositioning,
+  getSenateTradesByTicker,
+  getLatestSenateTrades,
+  getHouseTradesByTicker,
+  getLatestHouseTrades,
+  getGovTradingVolume,
+  getNewsByTicker,
+  getLatestNews,
+  getNewsCountByTicker,
+  getCryptoDaily,
+  getCryptoDailyMulti,
+  getCryptoIntraday,
+  getCryptoLatest,
+  getCryptoSymbols,
+  getForexDaily,
+  getForexDailyMulti,
+  getForexIntraday,
+  getForexLatest,
+  getForexSymbols,
+  getIndexDaily,
+  getIndexDailyMulti,
+  getIndexIntraday,
+  getIndexLatest,
+  getIndexSymbols,
+  getETFInfo,
+  getETFInfoMulti,
+  searchETFs,
+  getETFHoldings,
+  getETFSectorWeightings,
+  getETFCountryWeightings,
+  getETFsHoldingAsset,
+  getETFSymbols,
+  getCompanyExecutives,
+  getCompanyPeers,
+  getShareFloat,
+  getLatestShareFloat,
+  getMarketCapHistory,
+  getMergersAcquisitions,
+  searchMergersAcquisitions,
+  getInstitutionalHolders13DG,
+  getInstitutionalHolderFilings,
+  getFinancialRatios,
+  getFinancialRatiosTTM,
+  getKeyMetrics,
+  getKeyMetricsTTM,
+  getGrowthMetrics,
+  getEnterpriseValue,
+  getDCFValuation,
+  getOwnerEarnings,
+  getFinancialScores,
+  getEIAPetroleumWeeklyLatest,
+  getEIAPetroleumMonthly,
+  getPetroleumSupplyDemand,
+  getSparkline,
+  getLatestTradeDate,
+  getYieldCurveTimeSeries,
 } from '@dataplat/sdk';
 
 /**
@@ -470,5 +539,290 @@ export function registerIpcHandlers(ipcMain: IpcMain, client: DataPlatClient): v
 
   ipcMain.handle('argus:commodities:ratios', async (_e, params) => {
     return getCommodityRatios(client, params?.lookbackDays);
+  });
+
+  // ── Analyst (v2 Premium) ─────────────────────────────────────────
+  ipcMain.handle('argus:analyst:estimates', async (_e, params) => {
+    return getAnalystEstimates(client, params.ticker, params);
+  });
+
+  ipcMain.handle('argus:analyst:price-target', async (_e, params) => {
+    return getPriceTargetConsensus(client, params.ticker);
+  });
+
+  ipcMain.handle('argus:analyst:price-target-changes', async (_e, params) => {
+    return getPriceTargetChanges(client, params.ticker, params);
+  });
+
+  ipcMain.handle('argus:analyst:grades', async (_e, params) => {
+    return getAnalystGrades(client, params.ticker, params);
+  });
+
+  ipcMain.handle('argus:analyst:grades-consensus', async (_e, params) => {
+    return getAnalystGradesConsensus(client, params.ticker);
+  });
+
+  // ── Calendar (v2) ────────────────────────────────────────────────
+  ipcMain.handle('argus:calendar:earnings', async (_e, params) => {
+    return getEarningsCalendar(client, params.ticker, params);
+  });
+
+  ipcMain.handle('argus:calendar:earnings-surprises', async (_e, params) => {
+    return getEarningsSurprises(client, params.ticker, params);
+  });
+
+  ipcMain.handle('argus:calendar:upcoming-earnings', async (_e, params) => {
+    return getUpcomingEarnings(client, params?.days, params?.tickers);
+  });
+
+  // ── COT (v2) ─────────────────────────────────────────────────────
+  ipcMain.handle('argus:cot:reports', async (_e, params) => {
+    return getCOTReports(client, params.symbol, params);
+  });
+
+  ipcMain.handle('argus:cot:latest', async (_e, params) => {
+    return getCOTReportLatest(client, params.symbol);
+  });
+
+  ipcMain.handle('argus:cot:symbols', async () => {
+    return getCOTSymbols(client);
+  });
+
+  ipcMain.handle('argus:cot:by-sector', async (_e, params) => {
+    return getCOTReportsBySector(client, params.sector, params);
+  });
+
+  ipcMain.handle('argus:cot:net-positioning', async () => {
+    return getCOTNetPositioning(client);
+  });
+
+  // ── Gov Trading (v2) ─────────────────────────────────────────────
+  ipcMain.handle('argus:gov:senate-by-ticker', async (_e, params) => {
+    return getSenateTradesByTicker(client, params);
+  });
+
+  ipcMain.handle('argus:gov:senate-latest', async (_e, params) => {
+    return getLatestSenateTrades(client, params);
+  });
+
+  ipcMain.handle('argus:gov:house-by-ticker', async (_e, params) => {
+    return getHouseTradesByTicker(client, params);
+  });
+
+  ipcMain.handle('argus:gov:house-latest', async (_e, params) => {
+    return getLatestHouseTrades(client, params);
+  });
+
+  ipcMain.handle('argus:gov:volume', async (_e, params) => {
+    return getGovTradingVolume(client, params);
+  });
+
+  // ── News (v2) ────────────────────────────────────────────────────
+  ipcMain.handle('argus:news:by-ticker', async (_e, params) => {
+    return getNewsByTicker(client, params);
+  });
+
+  ipcMain.handle('argus:news:latest', async (_e, params) => {
+    return getLatestNews(client, params);
+  });
+
+  ipcMain.handle('argus:news:count', async (_e, params) => {
+    return getNewsCountByTicker(client, params);
+  });
+
+  // ── Crypto (v2) ──────────────────────────────────────────────────
+  ipcMain.handle('argus:crypto:daily', async (_e, params) => {
+    return getCryptoDaily(client, params);
+  });
+
+  ipcMain.handle('argus:crypto:daily-multi', async (_e, params) => {
+    return getCryptoDailyMulti(client, params.symbols, params.start, params.end);
+  });
+
+  ipcMain.handle('argus:crypto:intraday', async (_e, params) => {
+    return getCryptoIntraday(client, params);
+  });
+
+  ipcMain.handle('argus:crypto:latest', async (_e, params) => {
+    return getCryptoLatest(client, params.symbol);
+  });
+
+  ipcMain.handle('argus:crypto:symbols', async () => {
+    return getCryptoSymbols(client);
+  });
+
+  // ── Forex (v2) ───────────────────────────────────────────────────
+  ipcMain.handle('argus:forex:daily', async (_e, params) => {
+    return getForexDaily(client, params);
+  });
+
+  ipcMain.handle('argus:forex:daily-multi', async (_e, params) => {
+    return getForexDailyMulti(client, params.symbols, params.start, params.end);
+  });
+
+  ipcMain.handle('argus:forex:intraday', async (_e, params) => {
+    return getForexIntraday(client, params);
+  });
+
+  ipcMain.handle('argus:forex:latest', async (_e, params) => {
+    return getForexLatest(client, params.symbol);
+  });
+
+  ipcMain.handle('argus:forex:symbols', async () => {
+    return getForexSymbols(client);
+  });
+
+  // ── Indexes (v2) ─────────────────────────────────────────────────
+  ipcMain.handle('argus:indexes:daily', async (_e, params) => {
+    return getIndexDaily(client, params);
+  });
+
+  ipcMain.handle('argus:indexes:daily-multi', async (_e, params) => {
+    return getIndexDailyMulti(client, params.symbols, params.start, params.end);
+  });
+
+  ipcMain.handle('argus:indexes:intraday', async (_e, params) => {
+    return getIndexIntraday(client, params);
+  });
+
+  ipcMain.handle('argus:indexes:latest', async (_e, params) => {
+    return getIndexLatest(client, params.symbol);
+  });
+
+  ipcMain.handle('argus:indexes:symbols', async () => {
+    return getIndexSymbols(client);
+  });
+
+  // ── ETF (v2) ─────────────────────────────────────────────────────
+  ipcMain.handle('argus:etf:info', async (_e, params) => {
+    return getETFInfo(client, params.symbol);
+  });
+
+  ipcMain.handle('argus:etf:info-multi', async (_e, params) => {
+    return getETFInfoMulti(client, params.symbols);
+  });
+
+  ipcMain.handle('argus:etf:search', async (_e, params) => {
+    return searchETFs(client, params.query, params.limit);
+  });
+
+  ipcMain.handle('argus:etf:holdings', async (_e, params) => {
+    return getETFHoldings(client, params.etfSymbol, params.asOfDate);
+  });
+
+  ipcMain.handle('argus:etf:sectors', async (_e, params) => {
+    return getETFSectorWeightings(client, params.etfSymbol, params.asOfDate);
+  });
+
+  ipcMain.handle('argus:etf:countries', async (_e, params) => {
+    return getETFCountryWeightings(client, params.etfSymbol, params.asOfDate);
+  });
+
+  ipcMain.handle('argus:etf:reverse-lookup', async (_e, params) => {
+    return getETFsHoldingAsset(client, params.holdingSymbol, params.limit);
+  });
+
+  ipcMain.handle('argus:etf:symbols', async () => {
+    return getETFSymbols(client);
+  });
+
+  // ── Company extras (v2) ──────────────────────────────────────────
+  ipcMain.handle('argus:company:executives', async (_e, params) => {
+    return getCompanyExecutives(client, params.ticker, params.year);
+  });
+
+  ipcMain.handle('argus:company:peers', async (_e, params) => {
+    return getCompanyPeers(client, params.ticker);
+  });
+
+  ipcMain.handle('argus:company:share-float', async (_e, params) => {
+    return getShareFloat(client, params.ticker, params.limit);
+  });
+
+  ipcMain.handle('argus:company:share-float-latest', async (_e, params) => {
+    return getLatestShareFloat(client, params.ticker);
+  });
+
+  ipcMain.handle('argus:company:market-cap', async (_e, params) => {
+    return getMarketCapHistory(client, params.ticker, params.start, params.end);
+  });
+
+  ipcMain.handle('argus:company:m-and-a', async (_e, params) => {
+    return getMergersAcquisitions(client, params.ticker, params.limit);
+  });
+
+  ipcMain.handle('argus:company:m-and-a-search', async (_e, params) => {
+    return searchMergersAcquisitions(client, params.query, params.limit);
+  });
+
+  ipcMain.handle('argus:company:institutional-13dg', async (_e, params) => {
+    return getInstitutionalHolders13DG(client, params.ticker, params.limit);
+  });
+
+  ipcMain.handle('argus:company:institutional-by-reporter', async (_e, params) => {
+    return getInstitutionalHolderFilings(client, params.reporterName, params.limit);
+  });
+
+  // ── Metrics (FMP-computed, v2) ───────────────────────────────────
+  ipcMain.handle('argus:metrics:ratios', async (_e, params) => {
+    return getFinancialRatios(client, params.symbol, params.period, params.limit);
+  });
+
+  ipcMain.handle('argus:metrics:ratios-ttm', async (_e, params) => {
+    return getFinancialRatiosTTM(client, params.symbol);
+  });
+
+  ipcMain.handle('argus:metrics:key-metrics', async (_e, params) => {
+    return getKeyMetrics(client, params.symbol, params.period, params.limit);
+  });
+
+  ipcMain.handle('argus:metrics:key-metrics-ttm', async (_e, params) => {
+    return getKeyMetricsTTM(client, params.symbol);
+  });
+
+  ipcMain.handle('argus:metrics:growth', async (_e, params) => {
+    return getGrowthMetrics(client, params.symbol, params.period, params.limit);
+  });
+
+  ipcMain.handle('argus:metrics:enterprise-value', async (_e, params) => {
+    return getEnterpriseValue(client, params.symbol, params.start, params.end);
+  });
+
+  ipcMain.handle('argus:metrics:dcf', async (_e, params) => {
+    return getDCFValuation(client, params.symbol, params.flavor);
+  });
+
+  ipcMain.handle('argus:metrics:owner-earnings', async (_e, params) => {
+    return getOwnerEarnings(client, params.symbol, params.period, params.limit);
+  });
+
+  ipcMain.handle('argus:metrics:scores', async (_e, params) => {
+    return getFinancialScores(client, params.symbol);
+  });
+
+  // ── EIA extras (v2) ──────────────────────────────────────────────
+  ipcMain.handle('argus:eia:weekly-latest', async () => {
+    return getEIAPetroleumWeeklyLatest(client);
+  });
+
+  ipcMain.handle('argus:eia:monthly', async (_e, params) => {
+    return getEIAPetroleumMonthly(client, params);
+  });
+
+  ipcMain.handle('argus:eia:supply-demand', async (_e, params) => {
+    return getPetroleumSupplyDemand(client, params);
+  });
+
+  // ── Extras: market / options / macro ─────────────────────────────
+  ipcMain.handle('argus:market:sparkline-one', async (_e, params) => {
+    return getSparkline(client, params.ticker, params.days);
+  });
+
+  ipcMain.handle('argus:options:latest-trade-date', async (_e, params) => {
+    return getLatestTradeDate(client, params.underlying);
+  });
+
+  ipcMain.handle('argus:macro:yieldcurve-multi', async (_e, params) => {
+    return getYieldCurveTimeSeries(client, params.dates);
   });
 }
