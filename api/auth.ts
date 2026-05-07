@@ -1,25 +1,25 @@
 import type { Context, Next } from 'hono';
 import { getRequestClient } from './supabase.js';
 
+let _warnedOnce = false;
+
 /**
  * Hono middleware that extracts the authenticated Supabase user from the
  * request cookie and attaches `userId` to the Hono context.
  *
  * - Happy path: sets `c.set('userId', user.id)` and calls `next()`.
  * - Unauthenticated: returns 401 JSON `{ error: 'unauthorized' }`.
- *
- * Dev-mode pass-through:
- *   If `SUPABASE_URL` is not set, the middleware skips real auth and sets
- *   `userId = 'dev-user'`. This allows local development without a Supabase
- *   project. Remove this fallback in Phase 5 when auth is wired for real.
- *
- * TODO(phase-5): remove dev fallback — require valid Supabase session in all envs.
+ * - No Supabase config: logs a warning once and returns 401. This makes
+ *   misconfiguration explicit rather than silently allowing all requests.
  */
 export async function requireAuth(c: Context, next: Next): Promise<Response | void> {
-  // Dev-mode fallback: SUPABASE_URL not set → pass through with a synthetic userId.
   if (!process.env['SUPABASE_URL']) {
-    c.set('userId', 'dev-user');
-    return next();
+    if (!_warnedOnce) {
+      // eslint-disable-next-line no-console
+      console.warn('[auth] SUPABASE_URL not set — all authenticated routes will 401');
+      _warnedOnce = true;
+    }
+    return c.json({ error: 'unauthorized' }, 401);
   }
 
   try {

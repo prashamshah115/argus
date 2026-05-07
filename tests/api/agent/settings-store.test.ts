@@ -90,7 +90,7 @@ describe('settings-store (Supabase-backed)', () => {
   });
 
   describe('setApiKey', () => {
-    it('encrypts and upserts the key, then returns updated snapshot', async () => {
+    it('encrypts and upserts the key as base64 strings, then returns updated snapshot', async () => {
       const { getServiceClient } = await import('@api/supabase');
       const upsertMock = vi.fn().mockResolvedValue({ error: null });
       const selectForSnapshot = vi.fn().mockReturnThis();
@@ -121,12 +121,23 @@ describe('settings-store (Supabase-backed)', () => {
       const { setApiKey } = await import('@api/agent/settings-store');
       const result = await setApiKey('user-123', 'sk-together-api-key');
 
-      // Verify upsert was called with encrypted fields
+      // Verify upsert was called with base64-encoded string fields (not Buffers)
       const upsertArgs = upsertMock.mock.calls[0]?.[0] as Record<string, unknown>;
       expect(upsertArgs['user_id']).toBe('user-123');
-      expect(Buffer.isBuffer(upsertArgs['together_api_key_encrypted'])).toBe(true);
-      expect(Buffer.isBuffer(upsertArgs['together_api_key_iv'])).toBe(true);
-      expect(Buffer.isBuffer(upsertArgs['together_api_key_tag'])).toBe(true);
+
+      // Fields must be base64 strings, not Buffers
+      const enc = upsertArgs['together_api_key_encrypted'];
+      const iv = upsertArgs['together_api_key_iv'];
+      const tag = upsertArgs['together_api_key_tag'];
+
+      expect(typeof enc).toBe('string');
+      expect(typeof iv).toBe('string');
+      expect(typeof tag).toBe('string');
+
+      // Confirm they are valid base64 (round-trip to Buffer succeeds)
+      expect(() => Buffer.from(enc as string, 'base64')).not.toThrow();
+      expect(() => Buffer.from(iv as string, 'base64')).not.toThrow();
+      expect(() => Buffer.from(tag as string, 'base64')).not.toThrow();
 
       // key itself should NOT be in the upsert payload
       expect(upsertArgs).not.toHaveProperty('together_api_key_plain');
@@ -190,11 +201,17 @@ describe('settings-store (Supabase-backed)', () => {
       expect(result).toBeNull();
     });
 
-    it('decrypts and returns the key when stored', async () => {
-      // Use real crypto to encrypt, then store it, then decrypt via getApiKey
+    it('decrypts and returns the key when stored as base64 strings', async () => {
+      // Use real crypto to encrypt, then store as base64 strings (as settings-store now does),
+      // then decrypt via getApiKey.
       const { encrypt } = await import('@api/crypto');
       const plainKey = 'sk-together-real-api-key';
       const blob = encrypt(plainKey);
+
+      // Convert to base64 strings — this mirrors what setApiKey now stores
+      const encB64 = blob.ciphertext.toString('base64');
+      const ivB64 = blob.iv.toString('base64');
+      const tagB64 = blob.tag.toString('base64');
 
       const { getServiceClient } = await import('@api/supabase');
       const mockChain = {
@@ -202,9 +219,9 @@ describe('settings-store (Supabase-backed)', () => {
         eq: vi.fn().mockReturnThis(),
         maybeSingle: vi.fn().mockResolvedValue({
           data: {
-            together_api_key_encrypted: blob.ciphertext,
-            together_api_key_iv: blob.iv,
-            together_api_key_tag: blob.tag,
+            together_api_key_encrypted: encB64,
+            together_api_key_iv: ivB64,
+            together_api_key_tag: tagB64,
           },
           error: null,
         }),

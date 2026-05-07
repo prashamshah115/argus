@@ -8,7 +8,7 @@ afterEach(() => {
 });
 
 describe('requireAuth middleware', () => {
-  it('dev-mode: passes through with userId=dev-user when SUPABASE_URL is unset', async () => {
+  it('returns 401 when SUPABASE_URL is not set (no dev-mode pass-through)', async () => {
     delete process.env['SUPABASE_URL'];
 
     const { requireAuth } = await import('@api/auth');
@@ -17,9 +17,9 @@ describe('requireAuth middleware', () => {
     app.get('/protected', (c) => c.json({ userId: c.get('userId' as never) }));
 
     const res = await app.request('/protected');
-    expect(res.status).toBe(200);
-    const body = await res.json() as { userId: string };
-    expect(body.userId).toBe('dev-user');
+    expect(res.status).toBe(401);
+    const body = await res.json() as { error: string };
+    expect(body.error).toBe('unauthorized');
   });
 
   it('returns 401 when Supabase returns null user', async () => {

@@ -54,7 +54,10 @@ export function getServiceClient(): SupabaseClient {
  */
 export function getRequestClient(c: Context): SupabaseClient {
   const url = process.env['SUPABASE_URL'];
-  const anonKey = process.env['SUPABASE_ANON_KEY'];
+  // Node.js sees both VITE_ and non-VITE_ vars when loaded via dotenv — fall back to the
+  // VITE_ variant so the user doesn't need to add a second env var for the same value.
+  const anonKey =
+    process.env['SUPABASE_ANON_KEY'] ?? process.env['VITE_SUPABASE_ANON_KEY'];
 
   if (!url || !anonKey) {
     throw new Error('Supabase not configured (SUPABASE_URL / SUPABASE_ANON_KEY missing)');

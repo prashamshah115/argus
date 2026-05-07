@@ -4,15 +4,19 @@ import { encrypt, decrypt } from '../crypto.js';
 
 // ---------------------------------------------------------------------------
 // Types matching the Supabase schema (public.user_settings)
+//
+// The crypto columns are stored as base64 text (not bytea) for PostgREST
+// compatibility. supabase-js has no first-class Buffer↔bytea conversion;
+// base64 text is JSON-friendly and round-trips cleanly through the REST API.
 // ---------------------------------------------------------------------------
 
 interface UserSettingsRow {
   user_id: string;
   selected_model_id?: string | null;
   system_prompt_override?: string | null;
-  together_api_key_encrypted?: Uint8Array | null;
-  together_api_key_iv?: Uint8Array | null;
-  together_api_key_tag?: Uint8Array | null;
+  together_api_key_encrypted?: string | null;  // base64-encoded
+  together_api_key_iv?: string | null;           // base64-encoded
+  together_api_key_tag?: string | null;          // base64-encoded
   has_api_key?: boolean | null;
 }
 
@@ -20,9 +24,13 @@ interface UserSettingsRow {
 // Helpers
 // ---------------------------------------------------------------------------
 
-function toBuffer(v: Uint8Array | null | undefined): Buffer {
-  if (!v) return Buffer.alloc(0);
-  return Buffer.from(v);
+function toBase64(buf: Buffer): string {
+  return buf.toString('base64');
+}
+
+function fromBase64(s: string | null | undefined): Buffer {
+  if (!s) return Buffer.alloc(0);
+  return Buffer.from(s, 'base64');
 }
 
 // ---------------------------------------------------------------------------
@@ -65,9 +73,9 @@ export async function setApiKey(userId: string, plain: string): Promise<AgentSet
   const sb = getServiceClient();
   const { error } = await sb.from('user_settings').upsert({
     user_id: userId,
-    together_api_key_encrypted: ciphertext,
-    together_api_key_iv: iv,
-    together_api_key_tag: tag,
+    together_api_key_encrypted: toBase64(ciphertext),
+    together_api_key_iv: toBase64(iv),
+    together_api_key_tag: toBase64(tag),
   });
   if (error) {
     throw new Error(`settings-store.setApiKey: ${error.message}`);
@@ -186,9 +194,9 @@ export async function getApiKey(userId: string): Promise<string | null> {
   const row = data as UserSettingsRow | null;
   if (!row?.together_api_key_encrypted) return null;
 
-  const ciphertext = toBuffer(row.together_api_key_encrypted);
-  const iv = toBuffer(row.together_api_key_iv);
-  const tag = toBuffer(row.together_api_key_tag);
+  const ciphertext = fromBase64(row.together_api_key_encrypted);
+  const iv = fromBase64(row.together_api_key_iv);
+  const tag = fromBase64(row.together_api_key_tag);
 
   if (ciphertext.length === 0 || iv.length === 0 || tag.length === 0) return null;
 
