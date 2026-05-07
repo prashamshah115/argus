@@ -58,8 +58,23 @@ import type {
   CommodityRatio,
 } from '@dataplat/sdk';
 
+const TARGET = (import.meta.env.VITE_TARGET as 'electron' | 'web' | undefined) ?? 'web';
+
 async function invoke<T>(channel: string, data?: unknown): Promise<T> {
-  return window.argus.invoke(channel, data) as Promise<T>;
+  if (TARGET === 'electron') {
+    return window.argus.invoke(channel, data) as Promise<T>;
+  }
+  const res = await fetch('/api/invoke', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    credentials: 'include',
+    body: JSON.stringify({ channel, params: data ?? null }),
+  });
+  if (!res.ok) {
+    const text = await res.text().catch(() => '');
+    throw new Error(`POST /api/invoke ${res.status}: ${text}`);
+  }
+  return res.json() as Promise<T>;
 }
 
 // ── OHLCV ──────────────────────────────────────────────────────────

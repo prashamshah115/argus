@@ -2,7 +2,6 @@ import {
   createContext,
   useCallback,
   useContext,
-  useEffect,
   useMemo,
   useReducer,
   useRef,
@@ -11,8 +10,8 @@ import {
 import { toast } from 'sonner';
 import {
   cancelChat,
-  startChat,
-  subscribeToChatStream,
+  streamChat,
+  type ChatStreamHandle,
 } from '@/lib/agent';
 import { usePageContext } from '@/hooks/use-page-context';
 import type {
@@ -236,19 +235,8 @@ export function ChatProvider({ children }: { children: ReactNode }) {
   const messagesRef = useRef(state.messages);
   messagesRef.current = state.messages;
 
-  const sessionIdRef = useRef<string | null>(state.currentSessionId);
-  sessionIdRef.current = state.currentSessionId;
-
-  // Single global subscription to the chat stream — mounted with the provider.
-  useEffect(() => {
-    const unsubscribe = subscribeToChatStream((event) => {
-      dispatch({ type: 'STREAM_EVENT', event });
-      if (event.type === 'error') {
-        toast.error(event.message);
-      }
-    });
-    return unsubscribe;
-  }, []);
+  // Active stream handle — holds the cancel fn for the in-flight session.
+  const streamHandleRef = useRef<ChatStreamHandle | null>(null);
 
   const send = useCallback(
     (text: string) => {
@@ -267,26 +255,51 @@ export function ChatProvider({ children }: { children: ReactNode }) {
         (m) => !(m.role === 'assistant' && m.content === '' && (m.toolCalls?.length ?? 0) === 0),
       );
       dispatch({ type: 'SEND', userMessage, sessionId });
-      void startChat({
-        sessionId,
-        messages: outbound,
-        pageContext: pageContextRef.current,
-      }).catch((err: unknown) => {
-        const message = err instanceof Error ? err.message : String(err);
-        toast.error(message);
-        dispatch({
-          type: 'STREAM_EVENT',
-          event: { sessionId, type: 'error', message },
+
+      // Cancel any in-flight stream before starting a new one.
+      streamHandleRef.current?.cancel();
+      streamHandleRef.current = null;
+
+      void streamChat(
+        {
+          sessionId,
+          messages: outbound,
+          pageContext: pageContextRef.current,
+        },
+        (event) => {
+          dispatch({ type: 'STREAM_EVENT', event });
+          if (event.type === 'error') {
+            toast.error(event.message);
+          }
+          // Clean up the handle reference once the session completes.
+          if (event.type === 'done' || event.type === 'error') {
+            streamHandleRef.current = null;
+          }
+        },
+      )
+        .then((handle) => {
+          streamHandleRef.current = handle;
+        })
+        .catch((err: unknown) => {
+          const message = err instanceof Error ? err.message : String(err);
+          toast.error(message);
+          dispatch({
+            type: 'STREAM_EVENT',
+            event: { sessionId, type: 'error', message },
+          });
         });
-      });
     },
     [],
   );
 
   const cancel = useCallback(() => {
-    const sid = sessionIdRef.current;
-    if (!sid) return;
-    void cancelChat(sid).catch(() => {
+    const handle = streamHandleRef.current;
+    if (!handle) return;
+    // Use the handle's cancel (which aborts fetch / unsubscribes IPC).
+    handle.cancel();
+    streamHandleRef.current = null;
+    // Belt-and-braces: also invoke the explicit cancel RPC.
+    void cancelChat(handle.sessionId).catch(() => {
       // Cancel is best-effort — the orchestrator will also emit a CANCELED error.
     });
   }, []);
