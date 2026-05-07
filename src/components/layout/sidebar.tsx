@@ -20,6 +20,7 @@ import {
   TooltipTrigger,
   TooltipProvider,
 } from '@/components/ui/tooltip';
+import { UserMenu } from './user-menu';
 
 const ICON_MAP = {
   LayoutDashboard,
@@ -154,27 +155,26 @@ export function Sidebar({ onCommandOpen, onOpenSettings }: SidebarProps) {
           </div>
         ))}
 
-        {/* Settings gear pinned to the bottom */}
+        {/* Settings + account pinned to the bottom */}
+        <div className="flex-1" />
         {onOpenSettings && (
-          <>
-            <div className="flex-1" />
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <button
-                  onClick={onOpenSettings}
-                  aria-label="Settings"
-                  className="flex h-9 w-9 items-center justify-center rounded-md text-text-muted hover:bg-surface-hover hover:text-text-secondary transition-colors duration-[120ms] cursor-pointer"
-                >
-                  <SettingsIcon size={18} strokeWidth={1.8} />
-                </button>
-              </TooltipTrigger>
-              <TooltipContent side="right">
-                <span>Settings</span>
-                <span className="ml-2 text-text-muted">⌘,</span>
-              </TooltipContent>
-            </Tooltip>
-          </>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <button
+                onClick={onOpenSettings}
+                aria-label="Settings"
+                className="flex h-9 w-9 items-center justify-center rounded-md text-text-muted hover:bg-surface-hover hover:text-text-secondary transition-colors duration-[120ms] cursor-pointer"
+              >
+                <SettingsIcon size={18} strokeWidth={1.8} />
+              </button>
+            </TooltipTrigger>
+            <TooltipContent side="right">
+              <span>Settings</span>
+              <span className="ml-2 text-text-muted">⌘,</span>
+            </TooltipContent>
+          </Tooltip>
         )}
+        <UserMenu />
       </nav>
     </TooltipProvider>
   );
