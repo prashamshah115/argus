@@ -1,12 +1,10 @@
 ---
 name: massive-api
-description: Access Massive(Polygon) stock, crypto, forex, options, indices, futures, market data, and news APIs via CLI. NOTE — In the DataPlat architecture, Polygon/Massive is used ONLY for reference metadata (universe, sectors, SIC codes), news, and corporate actions. It is NEVER used for historical prices, OHLCV, quotes, or any per-ticker market data. Schwab is the sole source for all ticker-level data. See the dataplat skill for details.
-metadata:
-  openclaw:
-    requires:
-      bins: ["npx"]
-      env: ["MASSIVE_API_KEY"]
-    primaryEnv: "MASSIVE_API_KEY"
+description: >
+  DEPRECATED — absorbed into market-data-domain and macro-domain skills. Polygon/Massive
+  CLI reference for ad-hoc queries. Use market-data-domain for OHLCV/universe/backfill
+  or macro-domain for reference data. Keep this skill for the CLI reference docs.
+  NOTE — Polygon is ONLY for reference metadata (universe, sectors, SIC), news, and corporate actions.
 ---
 
 # Massive(Polygon) Market Data Skill

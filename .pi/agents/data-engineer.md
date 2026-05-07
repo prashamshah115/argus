@@ -7,7 +7,7 @@ description: >
   and economic data modeling — time-series storage, conversation history, and
   analytical query patterns. Delegates to this agent for any work touching SQLite,
   better-sqlite3, database schemas, indexes, or data persistence logic.
-model: opus
+model: claude-opus-4-5-20251101
 tools:
   - Read
   - Write

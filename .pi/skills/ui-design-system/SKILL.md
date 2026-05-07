@@ -3,552 +3,221 @@ name: ui-design-system
 description: "MANDATORY for all frontend work. The Argus design system for a data-dense financial explorer: dark-mode layered surfaces, vibrant multi-color palette, DM Sans + JetBrains Mono + Fraunces typography, treemap heatmaps, momentum charts, sector-colored tiles. Load this skill BEFORE writing or modifying any frontend component."
 metadata:
   author: eshaank
-  version: "3.0.0"
+  version: "4.0.0"
 ---
 
 # Argus Design System
 
-> **This is the single source of truth for all UI decisions.**
-> Every component you build MUST follow these patterns exactly.
+> Operator-grade market intelligence terminal. Think Bloomberg dark ops, not startup SaaS.
+> **Every line you write must follow these patterns.** No guessing.
 
 ---
 
-## CRITICAL: Read This First
+## Design Tone
 
-Argus is a **data-dense financial data explorer** — not a chat app, not a minimal dashboard. Think finviz treemaps, CIS momentum dashboards, Bloomberg terminal density — but with modern dark UI polish. Every pixel should convey data. Key principles:
+Argus is a **financial intelligence surface** — Bloomberg dark ops, not startup SaaS.
 
-- **Color IS data.** Use the full 8-color chart palette, sector-specific colors, and heatmap gradients. Green/red for direction, but also blue, purple, amber, cyan, orange, pink for identity and differentiation.
-- **Density over whitespace.** Multiple data sections visible simultaneously. Compact spacing (8–12px padding on data rows, 12–16px on cards). Fill the viewport.
-- **Numbers are the hero.** Prices, returns, volumes should be large, bold, monospace, and color-coded. They’re the first thing the eye hits.
-- Corners are **rounded** (6–12px), not sharp
-- Fonts are **DM Sans / JetBrains Mono / Fraunces**, not system fonts
-- There are **no shadows** — depth comes from surface color tiers and colored fills
-- Icons are **stroke-only** (stroke-width 1.8), never filled
-- **Fill the viewport.** No max-width constraints. Grids scale with screen size.
-- **ClickHouse is fast.** Don’t be afraid of heavy queries — aggregations over millions of rows return in <200ms. Show more data, not less.
+- **Color IS data.** 8-color chart palette, sector colors, heatmap gradients. Green/red for direction; blue/purple/amber/cyan/orange/pink for identity.
+- **Numbers are the hero.** Prices, returns, volumes: large, bold, `font-mono`, color-coded.
+- **Density over whitespace.** Cards `p-3` (12px). Fill the viewport. No max-width constraints.
+- **No shadows.** Depth from surface tiers + colored borders/fills.
+- **Stroke-only icons.** Lucide, `strokeWidth={1.8}`, 18px sidebar. Never filled.
+- Radius: `rounded-lg` (8px) cards · `rounded-xl` (12px) panels · `rounded-sm` (4px) badges.
 
 ---
 
-## CSS Variables — The Complete Token Set
+## Tailwind v4 — The Token System
 
-Every value in the UI comes from these variables. NEVER use hardcoded hex values.
+The project uses **Tailwind v4** with `@import "tailwindcss"` + `@theme {}` in `globals.css`.  
+All CSS variables have the `--color-` prefix. These auto-generate Tailwind utility classes.
 
-```css
-:root {
-  /* Surfaces (4 tiers — each one step lighter) */
-  --bg-primary: #0a0b0e;      /* App background, canvas */
-  --bg-secondary: #111318;    /* Sidebar, chat panel, widget cards */
-  --bg-tertiary: #181b22;     /* Inputs, toggles, nested containers */
-  --bg-hover: #1e2230;        /* Hover state on any surface */
+```tsx
+// ✅ Correct — use Tailwind utility classes
+<div className="bg-surface-secondary text-text-primary border-border-subtle">
 
-  /* Borders (2 tiers) */
-  --border: #252a36;          /* Interactive elements — buttons, inputs */
-  --border-subtle: #1c2028;   /* Structural dividers — panel edges */
+// ❌ Wrong — old v3 variable names don't exist
+<div style={{ background: 'var(--bg-secondary)', color: 'var(--text-primary)' }}>
 
-  /* Text (3 tiers) */
-  --text-primary: #e8eaf0;    /* Headings, primary content */
-  --text-secondary: #8b90a0;  /* Body text, descriptions */
-  --text-muted: #555b6e;      /* Labels, metadata, placeholders */
-
-  /* Accent */
-  --accent: #5b8cff;          /* Active states, focused borders, CTAs */
-  --accent-dim: #3d6ae0;      /* Hover on accent elements */
-  --accent-glow: rgba(91, 140, 255, 0.08);  /* Selected/active backgrounds */
-
-  /* Semantic */
-  --green: #34d399;
-  --green-dim: rgba(52, 211, 153, 0.12);
-  --red: #f87171;
-  --red-dim: rgba(248, 113, 113, 0.12);
-  --amber: #fbbf24;
-
-  /* Charts (use in order for multi-series) */
-  --chart-1: #5b8cff;         /* blue */
-  --chart-2: #a78bfa;         /* purple */
-  --chart-3: #34d399;         /* emerald */
-  --chart-4: #fbbf24;         /* amber */
-  --chart-5: #f87171;         /* red */
-  --chart-6: #fb923c;         /* orange */
-  --chart-7: #38bdf8;         /* cyan */
-  --chart-8: #e879f9;         /* pink */
-
-  /* Chart dim variants (15% opacity fills for tiles, backgrounds) */
-  --chart-1-dim: rgba(91, 140, 255, 0.15);
-  --chart-2-dim: rgba(167, 139, 250, 0.15);
-  --chart-3-dim: rgba(52, 211, 153, 0.15);
-  --chart-4-dim: rgba(251, 191, 36, 0.15);
-  --chart-5-dim: rgba(248, 113, 113, 0.15);
-  --chart-6-dim: rgba(251, 146, 60, 0.15);
-  --chart-7-dim: rgba(56, 189, 248, 0.15);
-  --chart-8-dim: rgba(232, 121, 249, 0.15);
-
-  /* Heatmap scale (performance: strong neg → neutral → strong pos) */
-  --heat-neg-strong: #dc2626;
-  --heat-neg: #ef4444;
-  --heat-neg-light: #f87171;
-  --heat-neutral: #374151;
-  --heat-pos-light: #34d399;
-  --heat-pos: #10b981;
-  --heat-pos-strong: #059669;
-
-  /* Sector palette (unique color per sector) */
-  --sector-tech: #5b8cff;
-  --sector-finance: #a78bfa;
-  --sector-energy: #fb923c;
-  --sector-pharma: #34d399;
-  --sector-retail: #fbbf24;
-  --sector-utilities: #38bdf8;
-  --sector-services: #e879f9;
-  --sector-food: #f97316;
-  --sector-other: #6b7280;
-
-  /* Momentum */
-  --momentum-up: #10b981;
-  --momentum-down: #ef4444;
-}
+// ✅ Exception: raw var() is correct only in third-party style props (e.g. sonner toastOptions.style)
+style={{ background: 'var(--color-surface-tertiary)', color: 'var(--color-text-primary)' }}
 ```
 
-### Surface Layering Rule
-
-Each element sits on a surface **one tier lighter** than its parent:
-
-```
---bg-primary (app shell)
-  └── --bg-secondary (sidebar, chat panel, widget card)
-        └── --bg-tertiary (input fields, toggles inside panels)
-              └── --bg-hover (hover states inside tertiary containers)
+**Opacity modifier syntax** (Tailwind v4 feature — use this constantly):
+```tsx
+className="text-positive/60"       // positive at 60% opacity
+className="bg-chart-8/8"           // chart-8 at 8% (sidebar active bg)
+className="focus:ring-accent/30"   // accent at 30% for focus ring
 ```
 
-NEVER skip tiers for containers. Small elements (badges, pills) can sit on any tier.
+---
+
+## Color Palette (`globals.css` `@theme {}`)
+
+### Surfaces (4 tiers)
+| CSS Variable | Hex | Tailwind Class | Use |
+|---|---|---|---|
+| `--color-surface-primary` | `#0a0b0e` | `bg-surface-primary` | App background, deepest layer |
+| `--color-surface-secondary` | `#111318` | `bg-surface-secondary` | Cards, panels |
+| `--color-surface-tertiary` | `#181b22` | `bg-surface-tertiary` | Nested elements, inputs |
+| `--color-surface-hover` | `#1e2230` | `bg-surface-hover` | Hover states, tooltips |
+
+### Borders
+`--color-border-default` `#252a36` → `border-border-default` | `--color-border-subtle` `#1c2028` → `border-border-subtle`
+
+### Text (3 tiers)
+| CSS Variable | Tailwind Class | Use |
+|---|---|---|
+| `--color-text-primary` `#e8eaf0` | `text-text-primary` | Values, active labels |
+| `--color-text-secondary` `#8b90a0` | `text-text-secondary` | Body default (body CSS) |
+| `--color-text-muted` `#7b8194` | `text-text-muted` | Section labels, metadata |
+
+### Semantic Colors
+| Token | Hex | Classes |
+|---|---|---|
+| `--color-accent` | `#5b8cff` | `text-accent` · `bg-accent-glow` (oklch 8%) |
+| `--color-positive` | `#34d399` | `text-positive` · `bg-positive-dim` (oklch 12%) |
+| `--color-negative` | `#f87171` | `text-negative` · `bg-negative-dim` (oklch 12%) |
+| `--color-warning` | `#fbbf24` | `text-warning` |
+
+### Chart Palette (8 colors)
+```
+chart-1 #5b8cff  blue     chart-5 #f87171  red
+chart-2 #a78bfa  purple   chart-6 #fb923c  orange
+chart-3 #34d399  emerald  chart-7 #38bdf8  cyan
+chart-4 #fbbf24  amber    chart-8 #e879f9  pink  ← sidebar active indicator
+```
+Classes: `text-chart-1` … `text-chart-8`, `bg-chart-8/8` (active bg)
+
+**Heatmap** (7 stops, D3 `scaleLinear`): `heat-neg-strong` `#dc2626` → `heat-neg` → `heat-neg-light` → `heat-neutral` `#374151` → `heat-pos-light` → `heat-pos` → `heat-pos-strong` `#059669`
 
 ---
 
 ## Typography
 
-### Three Font Families
+| Role | Family | Tailwind |
+|---|---|---|
+| Body / UI | DM Sans | `font-sans` (default) |
+| **Numbers** | JetBrains Mono | `font-mono` — **always** for prices, returns, volumes |
+| Display / hero | Fraunces | `font-display` |
 
-| Role | Family | Weights | When To Use |
-|------|--------|---------|-------------|
-| **Body / UI** | `DM Sans` | 400, 500, 600, 700 | All interface text, labels, buttons, chat messages |
-| **Data / Numbers** | `JetBrains Mono` | 400, 500 | Any number the user might scan or compare: prices, percentages, metrics, tickers, dates in data contexts |
-| **Display** | `Fraunces` | 300, 600 | Canvas titles, empty state headings — serif for warmth. Used sparingly. |
-
-### Type Scale (complete)
-
-| Element | Size | Weight | Family | Color |
-|---------|------|--------|--------|-------|
-| Canvas title | 18px | 600 | Fraunces | `--text-primary` |
-| Chat header | 14px | 600 | DM Sans | `--text-primary` |
-| Section label | 10–11px | 600 | DM Sans | `--text-muted` |
-| Body / chat | 13.5px | 400 | DM Sans | `--text-secondary` |
-| Sidebar item | 13px | 500 | DM Sans | `--text-primary` |
-| Sidebar meta | 11px | 400 | DM Sans | `--text-muted` |
-| Button label | 11–12px | 500 | DM Sans | `--text-secondary` |
-| Table header | 11px | 600 | DM Sans | `--text-muted` |
-| Table data | 13px | 400 | DM Sans | `--text-secondary` |
-| Metric value | 20px | 500 | JetBrains Mono | `--text-primary` |
-| Change badge | 11px | 500 | JetBrains Mono | Semantic color |
-| Inline metric | 12px | 400 | JetBrains Mono | `--accent` |
-| Ticker badge | 10px | 600 | JetBrains Mono | `--text-secondary` |
-| Chart label | 10px | 400 | JetBrains Mono | `--text-muted` |
-| Tool call | 11px | 400 | JetBrains Mono | `--text-secondary` |
-| Footer | 10px | 400 | DM Sans | `--text-muted` |
-
-### Section Labels
-
-ALL section/category labels use this pattern — it's the primary "this is a label" signal:
-
-```css
-font-size: 10–11px;
-font-weight: 600;
-letter-spacing: 0.06–0.08em;
-text-transform: uppercase;
-color: var(--text-muted);
+**Section label pattern** (pervasive — copy exactly):
+```tsx
+// Section titles: tracking-[0.08em] | Metric card labels: tracking-[0.06em]
+<span className="text-[11px] font-semibold uppercase tracking-[0.08em] text-text-muted">LABEL</span>
 ```
 
 ---
 
-## Layout
+## Layout Components
 
-### App Shell
+### `PageShell` (`@/components/layout/page-shell.tsx`)
+`stickyHeader` → fixed top, `bg-surface-primary z-10`. `header` → inside scroll, `mb-6`. Children: `flex flex-col gap-8`, `overflow-y-auto px-6 py-5`.
 
-```css
-.app {
-  display: grid;
-  grid-template-columns: 56px 1fr;
-  grid-template-rows: 48px 1fr;
-  height: 100vh;
-}
+### `Section` (`@/components/layout/section.tsx`)
+```tsx
+<Section title="MARKET BREADTH" columns={2} gap="tight" titleColor="#34d399">
+  {cards}
+</Section>
+// columns: 1|2|3|'auto'  auto→repeat(auto-fit,minmax(320px,1fr))
+// gap: 'tight'(gap-2) | 'standard'(gap-3, default) | titleColor overrides text-text-muted
 ```
 
-| Column | Width | Content |
-|--------|-------|---------|
-| Icon rail | 56px | Nav icons, logo — spans full height |
-| Main content | `1fr` | Full viewport width, scrolls independently |
-
-**No max-width constraints.** The dashboard fills the entire viewport. Grids use `auto-fill` / `auto-fit` to scale with screen size.
-
-### Dashboard Grid
-
-Dashboard uses a fluid grid that adapts to viewport width:
-
-```css
-.dashboard {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  padding: 0;  /* AppShell provides padding */
-  width: 100%;
-}
-
-/* 3-column sections scale down to 2 or 1 on smaller screens */
-.movers-row {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
-  gap: 12px;
-}
-
-/* Heatmap tiles fill available space */
-.sector-heatmap {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
-  gap: 6px;
-}
+### `MetricCard` (`@/components/data/metric-card.tsx`)
+```tsx
+// Card: rounded-lg border-border-subtle bg-surface-secondary p-3
+<MetricCard label="IMPLIED VOL" value="24.3%" change={-1.2} trend={nums} size="md" accent="#5b8cff" />
+// size: 'sm'=16px | 'md'=20px | 'lg'=28px
+// value: font-mono font-semibold (600) — NOT font-medium
+// change renders <ChangeBadge />; trend renders 60×24 sparkline
 ```
 
-### Spacing Scale (4px base)
+### `ChangeBadge` (`@/components/data/change-badge.tsx`)
+```tsx
+<ChangeBadge value={-1.82} format="percent" />
+// positive → text-positive bg-positive-dim | negative → text-negative bg-negative-dim
+// font-mono text-[11px] font-semibold rounded-sm px-1.5 py-0.5
+```
 
-| Token | Pixels | Usage |
-|-------|--------|-------|
-| xs | 4px | Icon-label gap, badge padding |
-| sm | 8px | Small component padding, compact gaps |
-| md | 12px | Input padding, list items |
-| lg | 16px | Panel padding, widget gap |
-| xl | 20px | Chat area padding |
-| 2xl | 24px | Canvas padding |
+**Semantic top-border** (movers/signals cards — 2px, intentional semantic identity):
+```tsx
+<Card className="border-t-2 border-t-positive" />  // gainers / 52-week highs
+<Card className="border-t-2 border-t-negative" />  // losers / 52-week lows
+<Card className="border-t-2 border-t-accent" />    // active / featured
+```
 
 ---
 
-## Border Radius
+## Chart Theming
 
-| Size | Radius | Usage |
-|------|--------|-------|
-| xs | 2–3px | Chart bar tops, legend dots |
-| sm | 4px | Badges, toggle buttons, small pills |
-| md | 6px | Icon backgrounds, small action buttons |
-| lg | 8px | Inputs, sidebar items, rail buttons |
-| xl | 10–12px | Widget cards, chat input wrapper |
-| pill | 20px | Suggestion chips |
-| circle | 50% | Status dot only |
+**Always import `CHART_THEME`** from `@/lib/chart-theme` — Recharts/D3 run in SVG and cannot read CSS variables. `CHART_THEME` has resolved hex values synced to `globals.css @theme`.
 
-**Rule:** Outer container radius ≥ inner element radius. A widget card (12px) contains toggles (4px).
+Sub-objects: `.surface` · `.semantic` · `.heat` · `.tooltip` · `.cursor` · `.fonts` · `.axis` · `.grid` · `.series`
 
----
-
-## Icons
-
-- **Style:** Stroke-only SVGs, NEVER filled
-- **Stroke width:** 1.8 (standard), 2.0 (inside small containers)
-- **Viewbox:** `0 0 24 24`
-- **Line cap/join:** round
-- **Sizes:** 18px in rail, 13–14px in sidebar, 14px in buttons, 10px in tool calls
-- **Colors:** `--text-muted` default → `--text-secondary` hover → `--accent` active
-
----
-
-## Component Patterns
-
-### Widget Card
-
-```css
-background: var(--bg-secondary);
-border: 1px solid var(--border-subtle);
-border-radius: 12px;
-padding: 20px;
-/* Hover: border → var(--border) over 0.2s */
-```
-
-Every widget has: header (label + optional controls) → data area → optional legend.
-
-### Buttons
-
-**Ghost:** `bg: none | --bg-tertiary`, `border: 1px solid --border`, `radius: 6–8px`
-**Primary (send):** `bg: --accent`, `border: none`, `radius: 8px`, `color: white`
-**Toggle group:** Container `--bg-tertiary` / `radius: 6px`, buttons `radius: 4px`, active `--bg-hover` or `--accent`
-**Suggestion chip:** `bg: --bg-tertiary`, `border: 1px solid --border`, `radius: 20px` → hover: accent border/text
-
-### Inputs
-
-```css
-background: var(--bg-tertiary);
-border: 1px solid var(--border);
-border-radius: 8px;
-padding: 8–10px 12px;
-color: var(--text-primary);
-font-size: 13–13.5px;
-/* Focus: border-color → var(--accent) */
-```
-
-### Data Tables
-
-```css
-/* Headers: 11px uppercase --text-muted, border-bottom --border */
-/* Cells: 13px --text-secondary, border-bottom --border-subtle */
-/* First column: --text-primary, font-weight 500 */
-/* Numeric columns: right-aligned, JetBrains Mono */
-/* Last row: no bottom border */
-```
-
-#### Table Virtualization
-
-For large tables (100+ rows), use `@tanstack/react-virtual` to render only visible rows. **Critical:** HTML `<table>` elements don't support absolute positioning on `<tr>` — use the **padding-row pattern** instead.
-
-```typescript
-import { useVirtualizer } from '@tanstack/react-virtual';
-
-const parentRef = useRef<HTMLDivElement>(null);
-const rowVirtualizer = useVirtualizer({
-  count: rows.length,
-  getScrollElement: () => parentRef.current,
-  estimateSize: () => 36,  // Measure from actual Tailwind classes (py + content height)
-  overscan: 8,              // Render 8 extra rows above/below viewport
+### LWC — Financial OHLCV/Candlestick (`lightweight-charts`)
+Use for **price data only**. Recharts = analytics. D3 = treemaps/custom viz.
+```tsx
+import { createChart, ColorType } from 'lightweight-charts';
+import { CHART_THEME } from '@/lib/chart-theme';
+const chart = createChart(container, {
+  layout: { background: { type: ColorType.Solid, color: CHART_THEME.surface.secondary },
+    textColor: CHART_THEME.surface.textSecondary, fontFamily: CHART_THEME.fonts.mono, fontSize: 11 },
+  grid: { vertLines: { color: CHART_THEME.surface.borderSubtle }, horzLines: { color: CHART_THEME.surface.borderSubtle } },
+  crosshair: { vertLine: { color: CHART_THEME.surface.accent, width: 1, style: 2, labelBackgroundColor: CHART_THEME.surface.accent },
+               horzLine: { color: CHART_THEME.surface.accent, width: 1, style: 2, labelBackgroundColor: CHART_THEME.surface.accent } },
+  timeScale: { borderColor: CHART_THEME.surface.borderDefault },
+  rightPriceScale: { borderColor: CHART_THEME.surface.borderDefault },
 });
-
-const virtualItems = rowVirtualizer.getVirtualItems();
-const paddingTop = virtualItems.length > 0 ? virtualItems[0]!.start : 0;
-const paddingBottom = virtualItems.length > 0
-  ? rowVirtualizer.getTotalSize() - virtualItems[virtualItems.length - 1]!.end
-  : 0;
-
-return (
-  <div ref={parentRef} className="overflow-y-auto max-h-[560px]">
-    <table>
-      <thead className="sticky top-0 z-10 bg-surface-secondary">
-        <tr>{/* column headers */}</tr>
-      </thead>
-      <tbody>
-        {/* Top padding spacer */}
-        {paddingTop > 0 && (
-          <tr>
-            <td colSpan={columnCount} style={{ height: `${paddingTop}px`, padding: 0, border: 'none' }} />
-          </tr>
-        )}
-        
-        {/* Render only visible rows */}
-        {virtualItems.map((virtualRow) => {
-          const row = rows[virtualRow.index]!;
-          return <tr key={row.id}>{/* cells */}</tr>;
-        })}
-        
-        {/* Bottom padding spacer */}
-        {paddingBottom > 0 && (
-          <tr>
-            <td colSpan={columnCount} style={{ height: `${paddingBottom}px`, padding: 0, border: 'none' }} />
-          </tr>
-        )}
-      </tbody>
-    </table>
-  </div>
-);
+// Candles: upColor/wickUpColor=CHART_THEME.semantic.positive | downColor/wickDownColor=.semantic.negative
 ```
 
-**Why padding rows?**
-- Absolute positioning breaks native table layout (columns misalign)
-- Padding rows preserve `display: table-row` semantics
-- Works with `border-collapse`, `colspan`, sticky headers, and inline styles (heatmaps)
-- No CSS hacks needed
-
-**Sticky header:** Add `sticky top-0 z-10 bg-surface-secondary` to `<thead>`. The virtualized body scrolls underneath.
-
-**Complex tables:** For multi-column tables with inline styles (e.g., options chain OI heatmaps, sector color borders), this is the **only** pattern that preserves all styling. Do not attempt div-based tables or absolute positioning.
-
-### Metric Cards
-
-Vertical stack: label (11px `--text-muted`) → value (20px JetBrains Mono) → change badge (11px, semantic color on dim background, `radius: 4px`, `padding: 1px 6px`, arrow character ▲/▼).
-
-### Chat Messages
-
-- User: sender "YOU" uppercase `--text-muted`, body `--text-secondary`
-- AI: sender "ARGUS" uppercase `--accent`, optional tool calls, body with `<strong>` in `--text-primary`, optional suggestion chips
-- Animation: `0.3s ease-out` slide-up (translateY 8px → 0, opacity 0 → 1)
-
-### Inline Metrics (Chat)
-
-```css
-font-family: JetBrains Mono;
-font-size: 12px;
-color: var(--accent);
-background: var(--accent-glow);
-padding: 1px 6px;
-border-radius: 4px;
-```
-
-Green variant: `--green` text on `--green-dim` background.
-
-### Tool Call Indicator
-
-```css
-background: var(--bg-tertiary);
-border: 1px solid var(--border-subtle);
-border-radius: 8px;
-padding: 8px 12px;
-/* Contains: icon (20px, --accent-glow bg) → name (JetBrains Mono 11px) → params (11px --text-muted) → status ✓ (--green) */
+**Recharts**:
+```tsx
+<Tooltip contentStyle={CHART_THEME.tooltip.contentStyle} labelStyle={CHART_THEME.tooltip.labelStyle} />
+<CartesianGrid {...CHART_THEME.grid} />
+<XAxis tick={CHART_THEME.axis.tick} axisLine={CHART_THEME.axis.line} />
+// Series: CHART_THEME.series[i % CHART_THEME.series.length]!
 ```
 
 ---
 
-## Charts
+## SECTOR_COLORS — JS Lookup (not CSS selectors)
 
-### Bar Charts
-- Colors: chart palette in order
-- Rounded tops (3px), flat bottoms
-- 3px gap within group, 1px between groups
-- Hover: opacity 0.8
-- Legend below, 14px margin-top
-
-### Line Charts
-- SVG polyline, stroke-width 2px, round caps/joins
-- Area fill: line color gradient at 10–15% opacity → transparent
-- Grid lines: 0.5px `--border-subtle`
-- End dots: 3px radius, filled with line color
-
-### Legend
-- Flex row, 16px gap
-- Colored dot: 8px square, border-radius 2px
-- Label: 12px `--text-secondary`
+```tsx
+import { SECTOR_COLORS } from '@/lib/constants';
+const sc = SECTOR_COLORS[sector] ?? SECTOR_COLORS['Other']!;
+// sc.color = solid hex (border, text) | sc.dim = rgba 0.15 inline string (not a CSS var)
+<div style={{ background: sc.dim, borderLeftColor: sc.color }} />
+```
+**Sector name strings** (exact DB values): `'Tech & Electronics'` · `'Financials'` · `'Software & Services'` · `'Energy'` · `'Pharma'` · `'Retail'` · `'Telecom & Utilities'` · `'Food & Beverage'` · `'Other'`
 
 ---
 
-## Motion
+## App Shell & Global Patterns
 
-| Duration | Usage |
-|----------|-------|
-| 0.12s | Micro-interactions: hover bg, toggle |
-| 0.15s | Standard: border-color, text-color |
-| 0.2s | Widget card hover border |
-| 0.3s | Chat message entrance |
+- **Shell grid**: `grid-cols-[56px_1fr] grid-rows-[48px_1fr]`
+- **Sidebar active**: `border-r-2 border-chart-8 bg-chart-8/8 text-text-primary` — chart-8 pink (#e879f9), not accent
+- **Scrollbars**: 5px wide, transparent track, `var(--color-border-default)` thumb — already in `globals.css`
 
-Timing: `ease` or `ease-out` only. NEVER `linear`, `bounce`, `elastic`, or `spring`.
-
-Chat messages animate in. Widgets appear instantly. No page-load animations.
-
----
-
-## Scrollbars
-
-```css
-::-webkit-scrollbar { width: 5–6px; }
-::-webkit-scrollbar-track { background: transparent; }
-::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+**Table virtualization** — padding spacer rows (`<table>` doesn't support `position: relative`):
+```tsx
+{paddingTop > 0 && <tr><td colSpan={cols} style={{ height: paddingTop, padding: 0, border: 'none' }} /></tr>}
+{virtualItems.map(vr => <tr key={vr.key}>{/* standard tr, no position style */}</tr>)}
+{paddingBottom > 0 && <tr><td colSpan={cols} style={{ height: paddingBottom, padding: 0, border: 'none' }} /></tr>}
+// @tanstack/react-virtual · estimateSize: () => 40 · overscan: 10
 ```
 
 ---
 
-## Data Dashboard Patterns
+## Anti-Patterns — Never Do These
 
-These patterns are specific to the data-dense dashboard views in Argus (`argus/` project).
-
-### Treemap Heatmap (Sector/Market Map)
-
-A market-cap-weighted treemap where rectangle **area = market cap** and **color = performance**.
-
-- Use D3 `d3.treemap()` with `squarify` tiling for the classic finviz look
-- Color scale: `--heat-neg-strong` → `--heat-neutral` → `--heat-pos-strong` (7-stop gradient)
-- Each rectangle shows: ticker (bold, 11px), return % (large, 14–18px), company name (9px, muted)
-- Rectangles have 1px gap between them (padding in treemap layout)
-- Rounded corners on outermost container only (the treemap itself has square tiles)
-- Interactive: hover shows tooltip with full stats, click navigates to ticker page
-- Group by sector — each sector cluster is visually contiguous
-
-### Sector Tiles
-
-Each sector gets a **unique color** from `--sector-*` tokens. This is NOT green/red — it’s identity color.
-
-```css
-/* Each sector tile uses its own color at ~15% opacity as background */
-.sector-tile[data-sector="tech"]     { background: var(--chart-1-dim); border-left: 3px solid var(--sector-tech); }
-.sector-tile[data-sector="finance"]  { background: var(--chart-2-dim); border-left: 3px solid var(--sector-finance); }
-.sector-tile[data-sector="energy"]   { background: var(--chart-6-dim); border-left: 3px solid var(--sector-energy); }
-/* ... etc */
+```tsx
+// ❌ v3 variable names (don't exist): var(--bg-primary) var(--accent) var(--green) var(--chart-1)
+// ❌ Inline style when Tailwind class exists: style={{ color: 'var(--color-accent)' }} → className="text-accent"
+// ❌ font-medium (500) for metric values → font-semibold (600)
+// ❌ CSS vars in SVG/Recharts/D3: stroke="var(--color-chart-1)" → CHART_THEME.series[0]
+// ❌ --color-chart-*-dim variables (don't exist) → SECTOR_COLORS[sector].dim (inline rgba)
+// ❌ CSS selector sector tiles: .sector-tile[data-sector="tech"] { ... } → SECTOR_COLORS JS lookup
+// ❌ Card padding p-5+ → use p-3 (12px) or p-4 (16px)
+// ❌ position:absolute on <tr> for virtualization → padding spacer row pattern
+// ✅ border-t-2 IS allowed for semantic card identity (positive/negative/accent meaning only)
 ```
-
-The return % inside the tile is STILL green/red (semantic). The tile identity color is the border-left + background tint.
-
-### Momentum Velocity Chart
-
-A D3 bar chart showing weekly or daily returns over time:
-
-- Positive bars: `--momentum-up` (#10b981)
-- Negative bars: `--momentum-down` (#ef4444)
-- Bar width: 60–80% of available space per period
-- Rounded tops (3px), flat bottoms
-- X-axis: date labels in `--text-muted`, JetBrains Mono 9px
-- Y-axis: percentage scale, `--text-muted`
-- Zero line: 1px `--border` — always visible
-- Background: `--bg-secondary`
-
-### Movers List
-
-A compact ranked list of tickers (gainers, losers, most active):
-
-- Section header colored by intent: `--green` for gainers, `--red` for losers, `--accent` for active
-- Each row: `ticker (mono, bold, primary)` | `name (body, muted, truncated)` | `price (mono, secondary)` | `change (mono, green/red)`
-- Row height: 28–32px. No wasted vertical space.
-- Hover: `--bg-tertiary` background
-- Click: navigate to ticker page
-- Volume column for “most active” uses `--accent` color (blue) to differentiate from change %
-
-### Sparklines
-
-Tiny inline area charts (60–80px wide, 24–32px tall):
-
-- Line color: green if close > open (over period), red if down
-- Area fill: line color at 12% opacity
-- No axes, no labels, no crosshair, no price scale
-- Used inside: index cards, watchlist cards, mover rows
-
-### Index Cards
-
-Market index summary (SPY, QQQ, DIA, IWM):
-
-- Ticker (mono, 11px, bold) + change badge (green/red pill) in header
-- Price (mono, 18–22px, bold, primary) as hero element
-- 30-day sparkline below
-- Card background: `--bg-secondary`, hover: `--border`
-
-### Color Usage Philosophy
-
-| Purpose | Colors to use | NOT |
-|---------|--------------|-----|
-| Direction (up/down) | `--green` / `--red` | Only these two |
-| Sector identity | `--sector-*` (9 unique colors) | NOT green/red |
-| Chart series | `--chart-1` through `--chart-8` in order | Don’t repeat |
-| Tile backgrounds | `--chart-*-dim` (15% opacity) | NOT solid fills |
-| Heatmap intensity | `--heat-*` scale (7 stops) | NOT binary green/red |
-| Volume / activity | `--accent` (blue) or `--chart-7` (cyan) | NOT green/red |
-| Momentum bars | `--momentum-up/down` | — |
-
-The goal: a user should be able to glance at the dashboard and instantly distinguish sections by color, read direction by green/red, and identify sectors by their unique hue.
-
----
-
-## Anti-Patterns Checklist
-
-Before submitting ANY component, verify NONE of these exist:
-
-- [ ] Hardcoded hex color instead of CSS variable
-- [ ] `box-shadow` used for elevation (only allowed on status dot glow)
-- [ ] Filled icon instead of stroke-only
-- [ ] Border thicker than 1px (except sector tile left border: 3px)
-- [ ] Sharp corners (0px radius) on any container
-- [ ] `font-family: Inter`, `Arial`, `Roboto`, or system fonts
-- [ ] Number displayed without JetBrains Mono in a data context
-- [ ] `bounce`, `spring`, or `elastic` animation
-- [ ] Color not in the token set (chart-*, sector-*, heat-*, semantic, or surface tokens)
-- [ ] DM Sans number next to JetBrains Mono number in same table
-- [ ] Missing hover state on interactive element
-- [ ] Section label without uppercase + letter-spacing
-- [ ] `max-width` on dashboard containers (fill the viewport)
-- [ ] Only using green/red when the full palette is available
-- [ ] Sector tiles all the same color instead of using `--sector-*` identity colors
-- [ ] Heatmap using binary green/red instead of the 7-stop `--heat-*` gradient

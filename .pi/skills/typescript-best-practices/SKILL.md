@@ -1,468 +1,248 @@
 ---
 name: typescript-best-practices
 description: >
-  TypeScript coding standards, patterns, and conventions for the Argus project.
-  Use this skill whenever writing or modifying any TypeScript code in the codebase —
-  including tRPC routers, domain services, utilities, types, React components, hooks,
-  or configuration files. Also trigger when reviewing TypeScript code, refactoring
-  existing modules, creating new domain files, or setting up project configuration
-  (tsconfig, linting, package.json). If the task involves writing TypeScript in any
-  capacity, load this skill first. This applies to backend (Electron main process),
-  frontend (React renderer), and shared packages.
+  TypeScript coding standards and conventions for the Argus project. Load before writing
+  or modifying any TypeScript — IPC handlers, hooks, components, utilities, config.
+  Covers the actual 3-file Electron architecture, IPC pipeline, React Query hook patterns,
+  and Argus-specific conventions. Applies to argus/electron/ and argus/src/.
 ---
 
-# TypeScript Best Practices
+# TypeScript Best Practices — Argus
 
-This skill covers two layers: general TypeScript patterns that apply to any project,
-followed by Argus-specific conventions. Both layers are mandatory — the general patterns
-ensure code quality, and the Argus patterns ensure consistency across the codebase.
+## Project Structure
 
-## General TypeScript Patterns
+```
+argus/                         # Electron app
+├── electron/                  # Main process — exactly 3 files
+│   ├── main.ts                # App init: creates window, loads .env via dotenv, calls registerIpcHandlers()
+│   ├── ipc-handlers.ts        # ALL IPC handlers in one flat file — no domains/, no core/, no tRPC
+│   └── preload.ts             # contextBridge: exposes window.argus.invoke() to renderer
+├── src/                       # React renderer (Vite + React 19)
+│   ├── lib/sdk.ts             # Typed renderer bridge — wraps window.argus.invoke() with @dataplat/sdk types
+│   ├── hooks/use-*.ts         # React Query hooks — call src/lib/sdk.ts functions
+│   ├── pages/                 # Route components
+│   └── components/            # Shared UI components
+└── tsconfig.json / tsconfig.electron.json
 
-### Strict Mode — Non-Negotiable
+argus-dataplat/
+└── sdk/                       # @dataplat/sdk — all ClickHouse types + query functions
+```
 
-Every `tsconfig.json` in the project must have `"strict": true`. This enables the full
-suite of strict checks: `noImplicitAny`, `strictNullChecks`, `strictPropertyInitialization`,
-`noImplicitReturns`, `noFallthroughCasesInSwitch`, and `useUnknownInCatchVariables`.
+**No tRPC, no `electron/domains/`, no `electron/core/`, no `@argus/types`.**
+All types come from `@dataplat/sdk`. Transport is flat Electron IPC.
 
-Why this matters: without strict mode, TypeScript silently allows `any` to leak through
-parameters, catch blocks, and uninitialized properties. This defeats the purpose of using
-TypeScript at all. The compiler is your safety net — keep it tight.
+---
 
-Additional flags to always enable:
+## Strict Mode — Non-Negotiable
+
+Both `tsconfig.json` and `tsconfig.electron.json` use identical flags:
 
 ```json
 {
-  "compilerOptions": {
-    "strict": true,
-    "noUncheckedIndexedAccess": true,
-    "exactOptionalPropertyTypes": true,
-    "forceConsistentCasingInFileNames": true,
-    "isolatedModules": true,
-    "skipLibCheck": true,
-    "moduleResolution": "bundler",
-    "target": "ES2022",
-    "module": "ES2022"
-  }
+  "strict": true,
+  "noUncheckedIndexedAccess": true,
+  "forceConsistentCasingInFileNames": true,
+  "isolatedModules": true,
+  "skipLibCheck": true,
+  "moduleResolution": "bundler",
+  "target": "ES2022",
+  "module": "ES2022"
 }
 ```
 
-`noUncheckedIndexedAccess` is particularly important — it forces you to handle the case
-where an array or object index might be `undefined`, which catches a very common class of
-runtime errors.
+`noUncheckedIndexedAccess`: array index returns `T | undefined` — forces null checks. Never remove it.
 
-### Type Design
+---
 
-**Prefer `interface` for object shapes, `type` for unions and intersections.**
+## Type Design
 
-```typescript
-// Object shapes — use interface
-interface CompanyDetails {
-  ticker: string;
-  name: string;
-  marketCap: number;
-  sector: string | null;
-}
+**`interface` for shapes; `type` for unions, intersections, mapped types.**
+**No `any`** — use `unknown` at trust boundaries and narrow with type guards.
+**Discriminated unions for state machines:**
 
-// Unions, intersections, mapped types — use type
-type Timeframe = '1D' | '1W' | '1M' | '6M' | '12M' | '5Y' | 'Max';
-type ApiResult<T> = { success: true; data: T } | { success: false; error: AppError };
+```ts
+type FetchState<T> =
+  | { status: 'idle' }
+  | { status: 'loading' }
+  | { status: 'success'; data: T }
+  | { status: 'error'; error: Error };
+
+// satisfies for typed constants
+const TIMEFRAMES = ['1D', '1W', '1M', '3M', '1Y'] as const satisfies string[];
 ```
 
-**Never use `any`.** If the type is truly unknown, use `unknown` and narrow it. If you're
-dealing with third-party data, validate it at the boundary with Zod and let the validated
-type flow through the rest of the code.
+**Always use `import type` for type-only imports:**
+```ts
+import type { Mover, ChainRow, TreasuryYield } from '@dataplat/sdk';
+```
 
-```typescript
-// Bad — any disables all type checking downstream
-function parseResponse(data: any): CompanyDetails { ... }
+---
 
-// Good — validate at the boundary, type-safe from here on
-const CompanyDetailsSchema = z.object({
-  ticker: z.string(),
-  name: z.string(),
-  marketCap: z.number(),
-  sector: z.string().nullable(),
+## Dependencies
+
+**What IS in the project:**
+
+| Package | Purpose |
+|---------|---------|
+| `@dataplat/sdk` | Domain types + ClickHouse query functions — source of truth |
+| `@tanstack/react-query` v5 | All async data fetching + caching |
+| `@tanstack/react-table` | Headless table logic |
+| `@tanstack/react-virtual` | Row virtualization (padding-spacer pattern) |
+| `@radix-ui/*` | Headless UI: Dialog, Tabs, Tooltip, ToggleGroup, Popover |
+| `lucide-react` | Icons (`strokeWidth={1.8}`) |
+| `recharts` | Analytics charts (bar, line, area) |
+| `lightweight-charts` | Financial OHLCV candlestick charts |
+| `d3` | Treemaps, IV surface heatmaps |
+| `react-router-dom` v7 | Client-side routing |
+| `framer-motion` | Animation |
+| `nuqs` | URL query params ↔ React state |
+| `sonner` | Toast notifications |
+| `cmdk` | Command palette (⌘K) |
+| `clsx` + `tailwind-merge` | Class composition |
+| `date-fns` | Date utilities |
+| `dotenv` | Loads `.env` in `main.ts` |
+
+**Not in the project:** `tRPC`, `ky`, `axios`, `@argus/types`, `TTLCache`, `zod` (renderer-side).
+Caching = React Query `staleTime`/`gcTime` only.
+
+---
+
+## IPC Pipeline — The Actual Architecture
+
+Data flows through 4 layers:
+
+### 1 — `@dataplat/sdk`
+All domain types + query functions. Import: `import type { Mover } from '@dataplat/sdk'`.
+
+### 2 — `electron/ipc-handlers.ts`
+Single flat file. Handler pattern:
+
+```ts
+ipcMain.handle('argus:market:movers', async (_e, params) => {
+  return getTopMovers(client, params);
 });
-type CompanyDetails = z.infer<typeof CompanyDetailsSchema>;
-
-function parseResponse(data: unknown): CompanyDetails {
-  return CompanyDetailsSchema.parse(data);
-}
 ```
 
-**Make impossible states unrepresentable.** Use discriminated unions to ensure the type
-system enforces valid states:
+Channel format: **`argus:{domain}:{action}`** (e.g. `argus:ohlcv:get`, `argus:options:chain`, `argus:sql:query`)
 
-```typescript
-// Bad — what does it mean when status is 'error' but data is present?
-interface JobState {
-  status: 'queued' | 'running' | 'completed' | 'failed';
-  data?: unknown;
-  error?: string;
+### 3 — `electron/preload.ts`
+`contextBridge.exposeInMainWorld('argus', { invoke })` with allowlist validation.
+Must use `require()` — ESM `import` is not supported in sandboxed preload.
+
+### 4 — `src/lib/sdk.ts`
+Typed renderer bridge. Wraps every channel:
+
+```ts
+async function invoke<T>(channel: string, data?: unknown): Promise<T> {
+  return window.argus.invoke(channel, data) as Promise<T>;
 }
 
-// Good — each state carries exactly the data it should
-type JobState =
-  | { status: 'queued' }
-  | { status: 'running'; startedAt: Date }
-  | { status: 'completed'; data: unknown; completedAt: Date }
-  | { status: 'failed'; error: string; failedAt: Date };
-```
-
-**Use `satisfies` to validate object literals while preserving their narrow type:**
-
-```typescript
-const CACHE_TTLS = {
-  pricing: 60,
-  company: 300,
-  economics: 600,
-} satisfies Record<string, number>;
-// Type is still { pricing: 60; company: 300; economics: 600 } — not Record<string, number>
-```
-
-### Error Handling
-
-**Use typed error hierarchies, not raw `throw new Error()`.**
-
-```typescript
-class AppError extends Error {
-  constructor(
-    message: string,
-    public readonly code: string,
-    public readonly statusCode: number = 500,
-    public readonly details?: Record<string, unknown>,
-  ) {
-    super(message);
-    this.name = this.constructor.name;
-  }
-}
-
-class ExternalAPIError extends AppError {
-  constructor(service: string, message: string, details?: Record<string, unknown>) {
-    super(`${service}: ${message}`, 'EXTERNAL_API_ERROR', 502, details);
-  }
-}
-
-class NotFoundError extends AppError {
-  constructor(resource: string, id: string) {
-    super(`${resource} '${id}' not found`, 'NOT_FOUND', 404);
-  }
-}
-```
-
-**In catch blocks, narrow the unknown error:**
-
-```typescript
-try {
-  await fetchData();
-} catch (err) {
-  if (err instanceof AppError) {
-    // Handle known error — has .code, .statusCode, .details
-  } else if (err instanceof Error) {
-    // Unexpected error — wrap it
-    throw new AppError(err.message, 'UNEXPECTED_ERROR');
-  } else {
-    // Something truly weird was thrown
-    throw new AppError(String(err), 'UNKNOWN_ERROR');
-  }
-}
-```
-
-**Consider the Result pattern for operations that are expected to fail:**
-
-```typescript
-type Result<T, E = AppError> =
-  | { ok: true; value: T }
-  | { ok: false; error: E };
-
-async function fetchQuote(ticker: string): Promise<Result<SnapshotQuote>> {
-  try {
-    const data = await httpClient.get(`/quotes/${ticker}`);
-    return { ok: true, value: QuoteSchema.parse(data) };
-  } catch (err) {
-    return { ok: false, error: new ExternalAPIError('Polygon', `Failed for ${ticker}`) };
-  }
-}
-```
-
-### Async Patterns
-
-**Always use `async/await` over raw Promises.** The only exception is `Promise.all()` and
-`Promise.allSettled()` for concurrent execution.
-
-**Use `Promise.allSettled()` when partial failure is acceptable:**
-
-```typescript
-// Fetching quotes for multiple tickers — some may fail, and that's OK
-const results = await Promise.allSettled(
-  tickers.map(ticker => fetchQuote(ticker))
-);
-
-const successful = results
-  .filter((r): r is PromiseFulfilledResult<SnapshotQuote> => r.status === 'fulfilled')
-  .map(r => r.value);
-```
-
-**Never fire-and-forget an async function.** If you intentionally don't await something,
-use `void` to signal intent:
-
-```typescript
-// Bad — unhandled promise, swallowed errors
-cleanup();
-
-// Good — explicit intent
-void cleanup().catch(err => logger.error('Cleanup failed', err));
-```
-
-### Naming Conventions
-
-- **Files:** `kebab-case.ts` — e.g., `http-client.ts`, `price-chart.ts`
-- **Types/Interfaces:** `PascalCase` — e.g., `CompanyDetails`, `ApiResponse`
-- **Functions/Variables:** `camelCase` — e.g., `fetchQuote`, `cacheTimeout`
-- **Constants:** `SCREAMING_SNAKE_CASE` for true constants, `camelCase` for derived values
-- **Zod schemas:** `PascalCase` suffixed with `Schema` — e.g., `CompanyDetailsSchema`
-- **Enums:** Prefer string literal unions over `enum`. TypeScript enums have quirks around
-  type erasure and reverse mapping that string unions avoid entirely.
-
-### Imports
-
-**Use explicit named imports.** Avoid `import *` except for well-known namespaces (d3, three).
-
-```typescript
-// Good
-import { createHTTPServer } from '@trpc/server/adapters/standalone';
-import { z } from 'zod';
-
-// Acceptable for namespaced libraries
-import * as d3 from 'd3';
-```
-
-**Group imports in order:** external packages, then internal packages (`@argus/*`), then
-relative imports. Separate each group with a blank line.
-
-### Functions
-
-**Keep functions short and single-purpose.** If a function does more than one thing, split it.
-The name should describe what it does — if you need "and" in the name, it's doing too much.
-
-**Use early returns to avoid deep nesting:**
-
-```typescript
-// Bad
-function getTimeframeParams(timeframe: Timeframe) {
-  if (timeframe === '1D') {
-    return { multiplier: 5, span: 'minute', from: subDays(now, 1) };
-  } else {
-    if (timeframe === '1W') {
-      return { multiplier: 15, span: 'minute', from: subDays(now, 7) };
-    } else {
-      // ...more nesting
-    }
-  }
-}
-
-// Good
-function getTimeframeParams(timeframe: Timeframe) {
-  if (timeframe === '1D') return { multiplier: 5, span: 'minute', from: subDays(now, 1) };
-  if (timeframe === '1W') return { multiplier: 15, span: 'minute', from: subDays(now, 7) };
-  if (timeframe === '1M') return { multiplier: 1, span: 'hour', from: subMonths(now, 1) };
-  // ...
-  throw new ValidationError(`Unknown timeframe: ${timeframe}`);
-}
-```
-
-**Prefer `const` arrow functions for pure helpers, `function` declarations for exports:**
-
-```typescript
-// Internal helper
-const formatCurrency = (value: number): string =>
-  new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(value);
-
-// Exported module function
-export function calculateProfitMargin(revenue: number, cost: number): number {
-  if (revenue === 0) throw new ValidationError('Revenue cannot be zero');
-  return ((revenue - cost) / revenue) * 100;
+export async function getTopMovers(
+  direction: 'gainers' | 'losers',
+  limit?: number,
+): Promise<Mover[]> {
+  return invoke('argus:market:movers', { direction, limit });
 }
 ```
 
 ---
 
-## Argus-Specific Conventions
+## React Data Hooks
 
-These patterns are specific to the Argus codebase and should be followed whenever working
-on this project.
+One hook per domain concern, wrapping `src/lib/sdk.ts`:
 
-### Project Structure
+```ts
+import { useQuery } from '@tanstack/react-query';
+import { getTopMovers, getSectorPerformance } from '@/lib/sdk';
 
-```
-finance-dashboard/
-├── electron/           # Main process (tRPC server, IPC, domain logic)
-│   ├── core/           # Shared infra (http-client, cache, errors, config)
-│   ├── domains/        # Domain-driven modules
-│   │   └── {domain}/
-│   │       ├── router.ts    # tRPC router (endpoint definitions)
-│   │       ├── service.ts   # Business logic
-│   │       ├── client.ts    # External API calls
-│   │       └── types.ts     # Domain-specific types (if not in shared)
-│   ├── trpc/           # tRPC server setup
-│   │   ├── index.ts    # Router init, procedures, middleware
-│   │   ├── root.ts     # Merged root router, AppRouter type export
-│   │   ├── context.ts  # Context factory
-│   │   └── ipc-adapter.ts  # Electron IPC ↔ tRPC bridge
-│   └── agents/         # Sandbox agent infrastructure
-├── frontend/           # Renderer process (React + tRPC client)
-│   └── src/
-│       ├── lib/        # Client utilities (trpc client, supabase)
-│       ├── hooks/      # React hooks
-│       ├── components/ # UI components
-│       ├── contexts/   # React contexts (auth, settings)
-│       └── providers/  # Provider wrappers (tRPC, QueryClient)
-└── shared/
-    └── types/          # Shared TypeScript types (@argus/types)
-```
+export function useTopMovers(direction: 'gainers' | 'losers') {
+  return useQuery({
+    queryKey: ['movers', direction],
+    queryFn: () => getTopMovers(direction),
+    staleTime: 60_000,
+  });
+}
 
-### Domain Module Pattern
-
-Every domain follows the same 4-file pattern. Consistency here is more important than
-cleverness — when every domain looks the same, anyone (human or AI) can navigate instantly.
-
-**router.ts** — tRPC endpoint definitions. Input validation via Zod. Calls service functions.
-Keep these thin — they define the contract but delegate logic.
-
-```typescript
-import { z } from 'zod';
-import { router, authedProcedure } from '../../trpc';
-import { getPriceChart } from './service';
-import { TimeframeSchema } from '@argus/types';
-
-export const pricingRouter = router({
-  getPriceChart: authedProcedure
-    .input(z.object({
-      ticker: z.string().min(1).max(10).toUpperCase(),
-      timeframe: TimeframeSchema,
-    }))
-    .query(async ({ input }) => {
-      return getPriceChart(input.ticker, input.timeframe);
-    }),
-});
-```
-
-**service.ts** — Business logic. Calls client.ts for external data, applies transformations,
-caching, and validation. This is where domain knowledge lives.
-
-**client.ts** — Raw external API calls using the shared HTTP client. Returns unvalidated
-data. The service layer validates and transforms it.
-
-**types.ts** — Domain-specific types that aren't shared across domains. For types used
-by multiple domains or the frontend, put them in `@argus/types`.
-
-### Zod for Runtime Validation
-
-All external API responses must be validated with Zod at the boundary. The type system
-protects you inside the app, but data from Polygon.io, FRED, Massive API, etc. can change
-without warning. Zod catches malformed responses before they propagate.
-
-```typescript
-// In client.ts — validate what comes back from the API
-const PolygonBarSchema = z.object({
-  o: z.number(),  // open
-  h: z.number(),  // high
-  l: z.number(),  // low
-  c: z.number(),  // close
-  v: z.number(),  // volume
-  t: z.number(),  // timestamp
-});
-
-export async function fetchCandles(ticker: string, params: CandleParams) {
-  const raw = await httpClient.get(`/aggs/ticker/${ticker}/range/...`);
-  return z.array(PolygonBarSchema).parse(raw.results);
+// Parallel — use Promise.all in queryFn
+export function useDashboardData() {
+  return useQuery({
+    queryKey: ['dashboard'],
+    queryFn: () => Promise.all([getTopMovers('gainers', 5), getSectorPerformance()]),
+    staleTime: 60_000,
+  });
 }
 ```
 
-### API Response Envelope
+`staleTime`: market data `60_000`, macro/slow data `300_000`.
+Gate optional params: `enabled: !!ticker`.
+Use `Promise.allSettled` when partial failure is acceptable.
 
-All tRPC responses wrap data in the standard envelope. The tRPC middleware handles this
-automatically — individual procedures just return the data.
+---
 
-```typescript
-interface ApiResponse<T> {
-  data: T;
-  meta: {
-    timestamp: string;
-    requestId: string;
-  };
-}
+## Error Handling
+
+IPC errors surface as rejected promises. Consume via React Query's error state in components:
+
+```ts
+const { data, error, isLoading } = useTopMovers('gainers');
+if (error) return <ErrorBanner message={error.message} />;
 ```
 
-### Caching Convention
+In `ipc-handlers.ts`, let errors propagate — React Query retries handle transient failures.
+Return `[]` / `null` for expected empty states rather than throwing.
+Always narrow `unknown` errors: `err instanceof Error ? err.message : 'Unknown error'`.
 
-Use the shared `TTLCache` from `electron/core/cache.ts`. Standard TTLs:
+---
 
-- Price/quote data: 60 seconds
-- Company details: 300 seconds (5 minutes)
-- Economic data: 600 seconds (10 minutes)
-- Static reference data: 3600 seconds (1 hour)
+## Async Patterns
 
-Cache at the service layer, not the client or router layer.
+```ts
+// Always await — no floating promises
+const data = await getTopMovers('gainers');
 
-### Configuration
+// Parallel when independent
+const [ohlcv, financials] = await Promise.all([getOHLCV(params), getFinancials(params)]);
 
-All secrets and configurable values come from environment variables loaded via `.env`.
-Never import `process.env` directly — use the typed config singleton from `electron/core/config.ts`.
-
-```typescript
-// Bad
-const apiKey = process.env.MASSIVE_API_KEY;
-
-// Good
-import { config } from '../core/config';
-const apiKey = config.massiveApiKey;
+// Guard on component render
+if (isLoading) return <Skeleton />;
+if (!data) return null;
 ```
 
-### Package Manager
+No `.then()` chains. Never ignore async return values.
 
-Use **npm** for everything: `npm install`, `npm run`, `npx`. Never use yarn, pnpm, or bun
-commands. The lockfile is `package-lock.json`.
+---
 
-### Dependencies to Prefer
+## Naming Conventions
 
-When you need a library, prefer these:
+| Concern | Convention | Example |
+|---------|-----------|---------|
+| Files | `kebab-case.ts` | `use-market-data.ts` |
+| Components | `kebab-case.tsx` | `metric-card.tsx` |
+| Types / Interfaces | `PascalCase` | `TickerDetail`, `FetchState` |
+| Functions / hooks | `camelCase` | `getTopMovers`, `useTopMovers` |
+| Constants | `SCREAMING_SNAKE` | `SECTOR_COLORS`, `CHART_THEME` |
+| IPC channels | `argus:{domain}:{action}` | `argus:market:movers` |
+| React Query keys | `[domain, ...params]` | `['movers', direction]` |
 
-| Need | Use | Not |
-|------|-----|-----|
-| HTTP client | `ky` | axios, got, node-fetch |
-| Validation | `zod` | joi, yup, io-ts |
-| Date handling | `date-fns` | moment, dayjs, luxon |
-| RPC | `tRPC` | REST endpoints, GraphQL |
-| Data fetching (React) | `@tanstack/react-query` (via tRPC) | SWR, Apollo |
-| Serialization | `superjson` | manual JSON transforms |
-| Testing | `vitest` | jest, mocha |
-| Linting | `eslint` + `@typescript-eslint` | tslint |
+**Functions:** use `const` arrow functions for utilities; `function` declarations for React components.
 
-### Comments
+**Imports:** external packages → `@dataplat/sdk` / `@/lib` → relative. Blank line between groups.
+Always use `import type` for type-only imports.
 
-Write code that doesn't need comments. Use descriptive names, small functions, and
-clear types. Add comments only for:
+---
 
-- **Why** something is done a certain way (not what)
-- Links to external documentation for non-obvious API behavior
-- TODO/FIXME with a brief explanation
+## Anti-Patterns
 
-```typescript
-// Good — explains why
-// Polygon.io returns timestamps in milliseconds for US markets
-// but seconds for crypto. We normalize to milliseconds.
-const normalizedTs = ts < 1e12 ? ts * 1000 : ts;
+```ts
+// ❌ Never use any
+const data: any = await invoke('argus:market:movers', params);
 
-// Bad — explains what (the code already says this)
-// Convert ticker to uppercase
-const upper = ticker.toUpperCase();
+// ❌ Never import types from @argus/types — it doesn't exist
+import type { Mover } from '@argus/types';  // ❌ phantom package
+
+// ❌ Never reference tRPC, router.ts, service.ts, or electron/domains/
+// ❌ Never call window.argus.invoke() directly from components — use src/lib/sdk.ts
+// ❌ Never cache manually (TTLCache) — React Query is the caching layer
+// ❌ Never read process.env in the renderer — values are injected at build time via Vite
+// ❌ Never use require() in src/ (renderer) — ESM only; require() is only valid in preload.ts
 ```
-
-### Reference Files
-
-For deeper guidance on specific topics, read these project docs:
-
-- `project-docs/ARCHITECTURE.md` — System overview, data flow, tRPC + IPC structure
-- `project-docs/DECISIONS.md` — ADRs explaining the "why" behind each choice
