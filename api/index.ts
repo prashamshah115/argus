@@ -1,12 +1,14 @@
 import { Hono } from 'hono';
 import { createInvokeRoute } from './invoke.js';
 import { mountAgentRoutes } from './routes/agent.js';
+import { mountChatHistoryRoutes } from './routes/chat-history.js';
 
 const app = new Hono();
 
 app.get('/api/health', (c) => c.json({ ok: true, ts: Date.now() }));
 app.route('/api/invoke', createInvokeRoute());
 mountAgentRoutes(app);
+mountChatHistoryRoutes(app);
 
 app.onError((err, c) => {
   console.error('[unhandled]', err);
