@@ -1,7 +1,7 @@
 ---
 name: frontend-ui
 description: UI/UX frontend agent for building and refining React components in the Argus finance dashboard
-model: opus
+model: claude-opus-4-5-20251101
 skills:
   - ui-design-system
   - vercel-react-best-practices

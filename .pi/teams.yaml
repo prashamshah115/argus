@@ -1,0 +1,31 @@
+# Full development team
+full:
+  - explore
+  - backend-trpc
+  - frontend-ui
+  - data-engineer
+  - test-writer
+  - code-reviewer
+
+# Backend-focused work
+backend:
+  - explore
+  - backend-trpc
+  - data-engineer
+  - test-writer
+
+# Frontend-focused work
+frontend:
+  - explore
+  - frontend-ui
+  - test-writer
+
+# Quick review cycle
+review:
+  - explore
+  - code-reviewer
+
+# Infrastructure and tooling
+infra:
+  - explore
+  - infra-tooling

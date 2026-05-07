@@ -1,119 +1,86 @@
 ---
 name: dataplat
 description: >
-  Argus DataPlat — the separated Python data platform (ClickHouse + Kafka/Redpanda).
-  Covers schema migrations, Schwab ingestion pipelines, Polars transforms, ClickHouse
-  queries, backfill CLI, and the future MCP server interface. Use this skill whenever
-  working on: the argus-dataplat/ directory, ClickHouse schema or queries, Schwab API
-  ingestion (schwabdev), OHLCV/options/universe/fundamentals/economic data pipelines,
-  Polars DataFrames, Kafka producers/consumers, the MCP server, or any Python code in
-  the data platform. Also trigger when discussing data source boundaries (Schwab vs
-  Polygon), backfill operations, or dataplat architecture.
+  Argus DataPlat — the separated Python data platform (ClickHouse). Covers
+  cross-cutting concerns: schema safety, pipeline patterns, data source
+  boundaries, hybrid table convention, migration conventions. Domain-specific
+  details live in domain skills (market-data-domain, options-domain,
+  financials-domain, macro-domain). Use this skill for: schema rules,
+  ensure_schema, pipeline interface, Polars conventions, ClickHouse insert
+  patterns, hybrid-table reads, or when working across multiple data domains.
 ---
 
-# DataPlat Skill
+# DataPlat Skill (v2)
 
 ## Repo Location
-
-All dataplat code lives in `argus-dataplat/` at the project root — a **separate Python project**, not part of the Argus TypeScript/Electron codebase.
 
 ```
 /Users/eshaan/projects/3Epsilon/argus-dataplat/
 ```
 
-## Architecture Documents
+Architecture documents: `tasks/db-redesign.md` (full schema spec), `tasks/db-rebuild-plan.md` (execution log), `docs/VISION.md`.
 
-Read these before making changes:
-
-- **`argus-dataplat/VISION.md`** — Full architecture: ClickHouse vs DuckDB decision, two-repo design, schema, Kafka topics, MCP tools, migration path
-- **`argus-dataplat/BUILD_PLAN.md`** — Concrete implementation plan: project scaffolding, build order, phase sequencing, open questions
-
-## Hard Rules
-
-### Data Source Boundaries (NO EXCEPTIONS)
+## Data Source Boundaries (v2)
 
 | Provider | Owns | Never Used For |
 |----------|------|----------------|
-| **Schwab** | ALL ticker-level data going forward: OHLCV, quotes, streaming, options, fundamentals (quote-level) | — |
-| **Polygon** | Reference/metadata + ONE-OFF 1-min backfill (4yr, tagged `source='polygon_backfill'`), universe, SIC codes, sectors, news, corporate actions, alt data | Ongoing price data. The backfill is a one-time bootstrap only. |
-| **FRED** | Economic indicators | — |
-| **SEC EDGAR** | Full financial statements (income, balance, cashflow) | — |
+| **FMP** *(primary)* | Daily OHLCV (30 yr), dividends, splits, treasury rates, CPI, headline UR, GDP/sentiment/retail/housing/payrolls/IP/auto-sales, profile/universe enrichment, Form 4 insider trades, SEC filings list, financial statements (39 core cols), institutional aggregates, 9 commodity symbols, **+ Premium additions: analyst estimates/targets/grades, earnings calendar, COT, Senate/House trades, news, crypto/forex/indexes OHLCV, ETF info/holdings/weightings/asset-exposure, executive comp, peers, share float, market cap history, M&A, row-level 13D/13G beneficial ownership, FMP-computed metrics (ratios/key-metrics/growth/EV/DCF/owner-earnings/scores)** | Intraday equity data — FMP only retains 30 days |
+| **ThetaData** | Historical options backfill (EOD greeks, tick trades + NBBO) | Ongoing options stream |
+| **FRED** *(gap-fill, hybrid)* | SOFR/OAS/TIPS, FSI/NFCI, M2/case-shiller/Sahm/leading-index, participation/AHE/JOLTS, inflation expectations, PCE family | Series FMP covers (CPI headline, treasury rates, GDP, unemployment, etc.) |
+| **SEC EDGAR** *(gap-fill, hybrid)* | 27 specialised dilution/warrants/convertibles/options-pool cols on `financials`, 8-K item-code parsing into `material_events` | Form 4 insider trades, basic statement cols, filing-list metadata (FMP primary) |
+| **EIA** | Petroleum supply/demand/refinery/inventory | — (no FMP equivalent) |
+| **yfinance** | 16 commodity futures FMP doesn't cover (CL/NG/HO/RB/HG/PL/PA/grains/coffee/cocoa) + intraday commodity bars (15m/1h/4h via `interval` enum) | Symbols FMP covers (gold, silver, Brent, sugar, cotton, lumber, livestock) |
 
-### Schema Safety (NO EXCEPTIONS)
+> **Polygon and Schwab are gone in v2.** Their artefacts live in `migrations_v1_archive/` for reference.
 
-- **Every pipeline that writes to ClickHouse MUST call `ensure_schema()` before the first insert.** This runs all pending migrations idempotently so tables always exist. Never assume the table is already there.
-- The function lives at `dataplat.db.migrate.ensure_schema`. Import it, call it once at the top of any `run_*()` entry point that does `insert_arrow()` or `insert_df()`.
-- New pipelines MUST follow this pattern. PRs that add a new ClickHouse writer without `ensure_schema()` are rejected.
+## Hybrid table convention (v2)
 
-### Technology Choices
+Tables with multiple writers — **`financials`, `interest_rates`, `inflation`, `labor_market`, `macro_monthly`, `commodities_ohlcv_daily`** — carry `source LowCardinality(String)` **as part of `ORDER BY`** so each writer's row coexists per natural key. Read via `_merged` views:
 
-- **1-minute is the base resolution.** Coarser views (5-min, 15-min, hourly, daily) are ClickHouse materialized views that auto-update on insert.
-- **ZSTD compression** with Delta encoding on numeric columns: `CODEC(Delta, ZSTD(3))`. Target ~20-25 bytes/row.
-- **Polars everywhere.** Pandas is NEVER imported. The only exception: `.to_pandas()` at the `clickhouse-connect` insert boundary if `insert_arrow()` doesn't work.
-- **schwabdev** (`pip install schwabdev`) is the Schwab API client. No hand-rolled OAuth/token management.
-- **uv** for package management. No pip, poetry, conda.
-- **pydantic-settings** for config. No `python-dotenv` direct usage.
-- **Batch inserts first, Kafka-ready interfaces.** Pipelines follow Extract → Transform → Load with clean seams for Kafka insertion later.
+| Hybrid table | Merged view |
+|---|---|
+| `financials` | `v_financials_merged` |
+| `interest_rates` | `v_interest_rates_merged` |
+| `inflation` | `v_inflation_merged` |
+| `labor_market` | `v_labor_market_merged` |
+| `macro_monthly` | `v_macro_monthly_merged` |
+| `commodities_ohlcv_daily` | `v_commodities_ohlcv_daily_merged` |
 
-## Project Structure
+Merged views use `max()` coalesce — each writer fills disjoint columns and `max(NULL, value) = value` in ClickHouse.
 
-```
-argus-dataplat/
-├── pyproject.toml
-├── docker-compose.yml              # ClickHouse (+ Redpanda later)
-├── justfile                        # Task runner
-├── sdk/                            # TypeScript SDK (consumed by Argus Electron app)
-│   ├── package.json
-│   ├── tsconfig.json
-│   └── src/
-│       ├── index.ts
-│       ├── client.ts
-│       ├── types.ts
-│       ├── queries/                # One module per data domain
-│       └── utils/                  # Formatting + transforms
-├── src/
-│   └── dataplat/
-│       ├── config.py               # pydantic-settings env loading
-│       ├── db/
-│       │   ├── client.py           # ClickHouse client factory
-│       │   ├── migrate.py          # Migration runner
-│       │   └── migrations/         # Numbered .sql files
-│       ├── ingestion/
-│       │   ├── base.py             # Abstract IngestPipeline
-│       │   ├── schwab/             # Schwab API pipelines
-│       │   │   ├── client.py       # schwabdev wrapper
-│       │   │   ├── historical.py   # price_history → ohlcv
-│       │   │   ├── quotes.py       # Realtime quotes
-│       │   │   └── options.py      # Option chains
-│       │   ├── polygon/
-│       │   │   └── reference.py    # Universe/metadata ONLY
-│       │   └── fred/
-│       │       └── series.py       # Economic indicators
-│       ├── transforms/             # Polars transform + validation
-│       └── cli/                    # CLI entry points
-├── tests/
-└── scripts/
-```
+Single-source tables put `source` as a regular column with a `DEFAULT`. Common values: `'fmp'`, `'sec_edgar'`, `'fred'`, `'eia'`, `'yfinance'`, `'thetadata'`.
 
-## ClickHouse Schema
+The `v_ohlcv_daily_combined` view UNIONs FMP base + minute rollup MV (FMP-preferred for overlap) — canonical equity-price read path.
 
-Core tables (see `db/migrations/` for DDL):
+## v1-compat layer (migration 016)
 
-| Table | Engine | Partition | Order By | Source |
-|-------|--------|-----------|----------|--------|
-| `ohlcv` | ReplacingMergeTree(ingested_at) | toYear(timestamp) | (ticker, timestamp) | Schwab + Polygon backfill |
-| `ohlcv_5min_mv` | Materialized View | toYear(bucket) | (ticker, bucket) | auto from ohlcv |
-| `ohlcv_15min_mv` | Materialized View | toYear(bucket) | (ticker, bucket) | auto from ohlcv |
-| `ohlcv_1h_mv` | Materialized View | toYear(bucket) | (ticker, bucket) | auto from ohlcv |
-| `ohlcv_daily_mv` | Materialized View | toYear(day) | (ticker, day) | auto from ohlcv |
-| `universe` | ReplacingMergeTree(updated_at) | — | ticker | Polygon reference |
-| `economic_series` | ReplacingMergeTree(ingested_at) | toYear(date) | (series_id, date) | FRED |
-| `fundamentals` | ReplacingMergeTree(ingested_at) | toYear(period_end) | (ticker, period_end, report_type) | SEC EDGAR |
-| `option_chains` | ReplacingMergeTree(ingested_at) | toYYYYMM(expiration) | (underlying, expiration, strike, put_call, snapshot_at) | Schwab |
+Many SDK queries still reference v1 view names. Migration 016 recreates them as v2 shims:
 
-## Key Patterns
+- **Equity dashboard:** `v_market_breadth`, `v_52w_*`, `v_dividend_changes`, `v_notable_insider_buys`, `v_upcoming_dividends`
+- **SEC:** `v_dilution_snapshot`, `v_dilution_timeseries`, `v_filings_*`, `v_insider_buys_sells`, `v_insider_monthly`, `v_events_timeline`, `v_institutional_latest` (column-mapped)
+- **Commodities:** `v_commodity_latest`, `v_commodity_returns`, `v_brent_wti_spread`, `v_petroleum_*`, `v_opec_share`, `v_persian_gulf_dependency`
+- **Table aliases:** `ohlcv` → `ohlcv_minute`, `commodities_ohlcv` → `commodities_ohlcv_daily`, `ohlcv_daily_combined` → `v_ohlcv_daily_combined`
 
-### Pipeline Interface (Kafka-ready)
+## Schema Safety (NO EXCEPTIONS)
+
+- **Every pipeline that writes to ClickHouse MUST call `ensure_schema()` before the first insert.**
+- Import from `dataplat.db.migrate`, call once at the top of any `run_*()` entry point.
+- New pipelines without `ensure_schema()` are rejected.
+
+## Query Patterns (NO EXCEPTIONS)
+
+- **If a query will be reused, it MUST be a ClickHouse view.** Ad-hoc `rawQuery()` is for exploration only.
+- **Full pipeline for a new data access pattern:** (1) ClickHouse view via migration → (2) SDK query function → (3) IPC handler → (4) Renderer SDK wrapper → (5) React hook. See `sdk-bridge` skill.
+
+## Technology Choices
+
+- **Daily-base + reserved minute table.** `ohlcv_daily` is FMP (30 yr); `ohlcv_minute` is the minute-resolution base. Coarser bars are auto-aggregated MVs over `ohlcv_minute`.
+- **ZSTD + Delta compression:** `CODEC(Delta, ZSTD(3))` on numeric time-series; `CODEC(ZSTD(3))` on greeks/IV/non-monotonic numerics.
+- **Polars everywhere.** Pandas is NEVER imported. Only `.to_pandas()` at insert boundary if needed.
+- **uv** for packages. No pip, poetry, conda.
+- **pydantic-settings** for config. No `python-dotenv` direct.
+
+## Pipeline Interface
 
 ```python
 class IngestPipeline(ABC):
@@ -126,78 +93,71 @@ class IngestPipeline(ABC):
         return self.load(df)
 ```
 
-When Kafka is added: extract() → produce_to_kafka() ... consume_from_kafka() → transform() → load(). The transform and load functions don't change.
-
-### ClickHouse Insert (Polars → Arrow)
+## ClickHouse Insert (Polars → Arrow)
 
 ```python
 # Preferred: zero-copy Arrow path
-ch_client.insert_arrow("ohlcv", df.to_arrow())
+ch_client.insert_arrow("ohlcv_daily", df.to_arrow())
 
 # Fallback: pandas bridge (only if insert_arrow has issues)
-ch_client.insert_df("ohlcv", df.to_pandas())
+ch_client.insert_df("ohlcv_daily", df.to_pandas())
 ```
 
-### Rate Limiting
+## Domain Skills
 
-Schwab: 120 requests/min max. Backfill uses 500ms delay between calls (~120 req/min).
+| Skill | Domain |
+|-------|--------|
+| **market-data-domain** | `ohlcv_daily`, `ohlcv_minute`, MVs, universe, FMP backfill |
+| **options-domain** | `option_chains`, `option_trades`, ThetaData |
+| **financials-domain** | 74-col `financials` (FMP+EDGAR hybrid), SEC filings, insider, institutional, material events |
+| **macro-domain** | `interest_rates` (merged), inflation, labor, macro_*, commodities, EIA, FRED |
+| **backfill-operations** | Unified backfill CLI guide |
+| **sdk-bridge** | ClickHouse view → SDK → IPC → React hook pipeline |
+| **algo-pipeline** | DEPRECATED in v2 |
+| **fmp** | FMP API endpoint reference |
 
-## TypeScript SDK (`argus-dataplat/sdk/`)
-
-The SDK is a typed TypeScript package that provides read-only access to ClickHouse over HTTPS. It is the **sole data access layer** for the Argus Electron app — no raw SQL in UI code.
-
-### Structure
+## Project Structure
 
 ```
-argus-dataplat/sdk/
-├── package.json              # @dataplat/sdk
-├── tsconfig.json
-└── src/
-    ├── index.ts              # Barrel export
-    ├── client.ts             # ClickHouse HTTP client (read-only enforced)
-    ├── types.ts              # All TypeScript interfaces
-    ├── queries/
-    │   ├── ohlcv.ts          # getOHLCV, getOHLCVMulti, getReturns, getLatestPrices
-    │   ├── financials.ts     # getFinancials, getIncomeStatement, getBalanceSheet, getCashFlow, getMetric
-    │   ├── universe.ts       # getUniverse, searchTickers, getTicker, getSectors, getTickersBySector
-    │   ├── dividends.ts      # getDividends, getDividendCalendar
-    │   ├── splits.ts         # getSplits
-    │   ├── macro.ts          # getTreasuryYields, getYieldCurve, getYieldCurveTimeSeries, getInflation, getLaborMarket, getInflationExpectations
-    │   ├── options.ts        # getOptionChain, getExpirations, getIVSurface, getIVSkew, getGreeksSnapshot, getIVHistory, getOpenInterestProfile, getVolumeProfile
-    │   └── sql.ts            # rawQuery, getSchema
-    └── utils/
-        ├── formatting.ts     # formatCurrency, formatLargeNumber, formatPercent, formatDate
-        └── transforms.ts     # normalizeToBase100, computeSMA, computeEMA, computeYoYGrowth, computeMargins
+argus-dataplat/
+├── pyproject.toml
+├── docker-compose.yml              # ClickHouse
+├── justfile                        # Task runner — `just --list`
+├── sdk/                            # TypeScript SDK — 21 query modules
+│   └── src/queries/                # One module per data domain
+├── src/dataplat/
+│   ├── config.py                   # pydantic-settings
+│   ├── db/
+│   │   ├── client.py               # ClickHouse client factory
+│   │   ├── migrate.py              # Migration runner
+│   │   ├── migrations/             # v2 DDL: 000-016 (17 files)
+│   │   └── migrations_v1_archive/  # Frozen v1 reference (read-only)
+│   ├── ingestion/                  # Per-source ingestion pipelines
+│   │   ├── fmp/                    # PRIMARY — covers most domains
+│   │   ├── thetadata/              # Historical options
+│   │   ├── edgar/                  # SEC EDGAR gap-fill
+│   │   ├── fred/                   # FRED gap-fill
+│   │   ├── eia/                    # EIA petroleum
+│   │   └── yfinance/               # 16 commodity futures + intraday
+│   ├── transforms/                 # Polars transform + validation
+│   └── cli/                        # CLI entry points
+└── tests/
 ```
 
-### Key Rules
+## Rate Limiting
 
-- **All SQL lives in the SDK query modules.** The Electron app and React frontend never write SQL directly.
-- **The SDK maps interval → correct MV automatically:** `1m` → `ohlcv`, `5m` → `ohlcv_5min_mv`, `15m` → `ohlcv_15min_mv`, `1h` → `ohlcv_1h_mv`, `1d` → `ohlcv_daily_mv`.
-- **Read-only enforced in `client.ts`:** only SELECT/WITH/EXPLAIN allowed. Mutation keywords are blocked.
-- **Snake_case from ClickHouse is mapped to camelCase TypeScript interfaces** in each query module's `mapRow()` function.
-- **The SDK is consumed by the Electron app via `file:` dependency:** `"@dataplat/sdk": "file:../argus-dataplat/sdk"`.
-- **Build with:** `cd argus-dataplat/sdk && npx tsc`
-- **Future MCP:** Each query module maps 1:1 to a future MCP tool. The SDK is the shared implementation; MCP wraps it.
-
-### SDK → MCP Mapping
-
-| SDK Module | Future MCP Tool |
-|-----------|----------------|
-| `queries/ohlcv.ts` | `query_market_data` |
-| `queries/financials.ts` | `query_financials` |
-| `queries/universe.ts` | `query_universe` |
-| `queries/macro.ts` | `query_economics` |
-| `queries/dividends.ts` + `queries/splits.ts` | `query_corporate_actions` |
-| `queries/options.ts` | `query_options` |
-| `queries/sql.ts` | `run_sql` |
+| Source | Limit | Implementation |
+|--------|-------|----------------|
+| FMP (Premium) | 750 req/min | Token-bucket limiter in `_client.py` |
+| SEC EDGAR | 10 req/sec | Rate-limited client (UA header required) |
+| ThetaData | Unlimited | Bounded by ThetaTerminal speed |
+| FRED / EIA / yfinance | per-call | Generous; no hard limit |
 
 ## Relationship to Other Skills
 
 | Skill | Relationship |
 |-------|-------------|
-| **duckdb-data-layer** | DuckDB is the Argus *edge cache* (per-conversation). DataPlat/ClickHouse is the *central analytical store*. Different repos, different purposes. |
-| **massive-api** | Polygon/Massive is used in DataPlat ONLY for reference metadata (universe, sectors, SIC). Never for price/ticker data. |
-| **chat-orchestration** | Future: DataPlat exposes MCP tools that the chat LLM calls. Not wired yet. |
-| **domain-builder** | Argus tRPC domains (TypeScript). Some will be replaced by DataPlat MCP tools over time. |
-| **electron-development** | The `argus/` Electron app imports `@dataplat/sdk` and exposes it to the renderer via IPC. See `argus/electron/ipc-handlers.ts`. |
+| **domain skills** | Domain-specific schema, ingestion, SDK details |
+| **sdk-bridge** | 5-step pipeline from view to React hook |
+| **backfill-operations** | Unified CLI reference |
+| **fmp** | Underlying API endpoint reference |

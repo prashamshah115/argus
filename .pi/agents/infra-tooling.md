@@ -6,7 +6,7 @@ description: >
   workspace/monorepo setup, dead code cleanup, and project documentation updates.
   Delegates to this agent for build config, dependency management, CI workflows,
   project-wide file deletions, and structural cleanup tasks.
-model: opus
+model: claude-opus-4-5-20251101
 skills:
   - electron-development
   - typescript-best-practices

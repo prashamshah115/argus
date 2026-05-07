@@ -1,13 +1,10 @@
 ---
 name: thetadata
 description: >
-  ThetaData historical options data API (v3) — EOD greeks, IV surfaces, open interest,
-  and OHLCV for US equity and index options. Used for the one-time 8-year options
-  backfill into ClickHouse. After backfill completes, Schwab takes over for daily
-  ongoing snapshots. Use this skill when working on: ThetaData API calls, the options
-  backfill pipeline, ThetaTerminal setup, historical greeks/IV ingestion, or any code
-  in ingestion/thetadata/. Also trigger when discussing options data shapes, the
-  option_chains ClickHouse table, or IV surface history.
+  DEPRECATED — absorbed into options-domain skill. ThetaData v3 API reference
+  for ThetaTerminal setup and options backfill. Use the options-domain skill instead
+  for full options domain coverage (chains, trades, greeks, IV, OI, SDK, UI).
+  Keep this skill for the OpenAPI spec (openapiv3.yaml) reference only.
 ---
 
 # ThetaData Skill

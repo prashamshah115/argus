@@ -6,7 +6,7 @@ description: >
   shared types, core infrastructure utilities, and agent sandbox code. Delegates to
   this agent for any work in electron/domains/, electron/core/, electron/trpc/,
   electron/agents/, or shared/types/.
-model: opus
+model: claude-opus-4-5-20251101
 skills:
   - typescript-best-practices
   - electron-development

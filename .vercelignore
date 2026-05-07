@@ -1,0 +1,18 @@
+# Dev-only file; Vercel uses api/index.ts as the function entry.
+api/dev-server.ts
+
+# Test trees should not ship to the runtime.
+tests/
+
+# Electron build outputs.
+dist-electron/
+
+# Local-only env files (Vercel uses dashboard env vars).
+.env
+.env.local
+
+# Local Supabase metadata (not needed for runtime).
+supabase/
+
+# Editor/OS noise.
+.DS_Store

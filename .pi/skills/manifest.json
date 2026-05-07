@@ -1,244 +1,95 @@
 {
   "skills": {
     "dataplat": {
-      "description": "Argus DataPlat — Python data platform (ClickHouse + Schwab ingestion + Polars). Central analytical store.",
-      "triggers": [
-        "dataplat",
-        "argus-dataplat",
-        "ClickHouse",
-        "Schwab API",
-        "schwabdev",
-        "OHLCV backfill",
-        "ingestion pipeline",
-        "data platform",
-        "MCP server",
-        "Polars"
-      ],
-      "stack": [
-        "python",
-        "clickhouse",
-        "polars"
-      ],
+      "description": "DataPlat cross-cutting concerns — schema safety, pipeline patterns, data source boundaries, progress-file resume, Polars conventions. Domain details in domain skills.",
+      "triggers": ["dataplat", "argus-dataplat", "schema safety", "ensure_schema", "pipeline interface", "ClickHouse insert", "progress file", "resume mode"],
+      "stack": ["python", "clickhouse", "polars"],
       "depends_on": [],
-      "files": [
-        "SKILL.md"
-      ]
+      "files": ["SKILL.md"]
     },
-    "thetadata": {
-      "description": "ThetaData historical options API — EOD greeks, IV surfaces, open interest. One-time 8yr backfill source for option_chains table.",
-      "triggers": [
-        "thetadata",
-        "ThetaData",
-        "ThetaTerminal",
-        "options backfill",
-        "historical greeks",
-        "IV surface",
-        "implied volatility history",
-        "option_chains",
-        "EOD_QUOTE_GREEKS"
-      ],
-      "stack": [
-        "python",
-        "clickhouse"
-      ],
-      "depends_on": [
-        "dataplat"
-      ],
-      "files": [
-        "SKILL.md"
-      ]
+    "market-data-domain": {
+      "description": "Market data domain — OHLCV tables, Polygon 1-min backfill, Schwab daily pipeline, materialized views, universe, SDK queries, UI hooks.",
+      "triggers": ["ohlcv", "ohlcv_daily", "1-minute bars", "daily bars", "Polygon backfill", "Schwab", "price history", "sparklines", "treemap", "screener", "market breadth", "universe"],
+      "stack": ["python", "clickhouse", "typescript"],
+      "depends_on": ["dataplat"],
+      "files": ["SKILL.md"]
+    },
+    "options-domain": {
+      "description": "Options data domain — EOD greeks/IV/OI chains, tick trades, ThetaData backfill, Schwab option snapshots, IV surfaces, SDK/UI.",
+      "triggers": ["option_chains", "option_trades", "greeks", "implied volatility", "IV surface", "ThetaData", "open interest", "put call ratio", "0DTE"],
+      "stack": ["python", "clickhouse", "typescript"],
+      "depends_on": ["dataplat", "market-data-domain"],
+      "files": ["SKILL.md"]
+    },
+    "financials-domain": {
+      "description": "SEC financials domain — 74-column financial statements, EDGAR ingestion, filing views, insider trades, institutional holders, dilution, warrants, convertibles.",
+      "triggers": ["financials", "SEC EDGAR", "10-K", "10-Q", "insider trades", "institutional holders", "dilution", "warrants", "convertibles", "SBC", "8-K"],
+      "stack": ["python", "clickhouse", "typescript"],
+      "depends_on": ["dataplat"],
+      "files": ["SKILL.md"]
+    },
+    "macro-domain": {
+      "description": "Macro and commodities — treasury yields, yield curves, inflation, FRED, EIA petroleum, yfinance futures, cross-asset features.",
+      "triggers": ["treasury yields", "yield curve", "inflation", "FRED", "EIA", "commodities", "petroleum", "labor market", "Sahm rule"],
+      "stack": ["python", "clickhouse", "typescript"],
+      "depends_on": ["dataplat"],
+      "files": ["SKILL.md"]
+    },
+    "algo-pipeline": {
+      "description": "Feature engineering pipeline — 50+ daily features across options/equity/macro/cross-asset, PCA compression, ZBT breadth thrust.",
+      "triggers": ["algo_feature_matrix", "feature engineering", "IV rank", "GEX", "skew", "realized vol", "Sahm rule", "PCA", "FeatureModule", "ZBT"],
+      "stack": ["python", "clickhouse", "sklearn"],
+      "depends_on": ["dataplat"],
+      "files": ["SKILL.md"]
+    },
+    "backfill-operations": {
+      "description": "Unified guide for all backfill CLI commands — Polygon, Schwab, ThetaData, EDGAR, FRED/EIA/yfinance, resume modes, troubleshooting.",
+      "triggers": ["backfill", "resume", "progress file", "data freshness", "ReadError", "NOT_AUTHORIZED", "data gaps"],
+      "stack": ["python"],
+      "depends_on": ["dataplat"],
+      "files": ["SKILL.md"]
+    },
+    "sdk-bridge": {
+      "description": "End-to-end: ClickHouse view → SDK query → IPC handler → renderer wrapper → React hook. The 5-step data access pipeline.",
+      "triggers": ["new query", "new view", "IPC handler", "data hook", "SDK function", "read-only client", "rawQuery migration"],
+      "stack": ["typescript", "react"],
+      "depends_on": ["dataplat"],
+      "files": ["SKILL.md"]
     },
     "code-review": {
-      "description": "Systematic code review \u2014 security, performance, types, testing",
-      "triggers": [
-        "review",
-        "audit",
-        "check code",
-        "security review"
-      ],
+      "description": "Systematic code review — security, performance, types, testing",
+      "triggers": ["review", "audit", "check code", "security review"],
       "stack": [],
       "depends_on": [],
-      "files": [
-        "SKILL.md"
-      ]
-    },
-    "chat-orchestration": {
-      "description": "LLM integration patterns \u2014 tool registry, SSE streaming, widget contracts",
-      "triggers": [
-        "chat domain",
-        "LLM",
-        "tool registry",
-        "SSE",
-        "streaming"
-      ],
-      "stack": [
-        "fastapi",
-        "react"
-      ],
-      "depends_on": [],
-      "files": [
-        "SKILL.md"
-      ],
-      "source_preset": "3epsilon-harness"
-    },
-    "domain-builder": {
-      "description": "DDD domain creation \u2014 client, router, schema patterns for Argus",
-      "triggers": [
-        "new domain",
-        "create domain",
-        "backend domain"
-      ],
-      "stack": [
-        "fastapi"
-      ],
-      "depends_on": [
-        "fastapi-templates"
-      ],
-      "files": [
-        "SKILL.md"
-      ],
-      "source_preset": "3epsilon-harness"
-    },
-    "fastapi-templates": {
-      "description": "Production FastAPI patterns \u2014 project structure, async, DI, CRUD",
-      "triggers": [
-        "FastAPI",
-        "backend",
-        "API endpoint",
-        "router"
-      ],
-      "stack": [
-        "fastapi",
-        "python"
-      ],
-      "depends_on": [],
-      "files": [
-        "SKILL.md"
-      ],
-      "source_preset": "3epsilon-harness"
-    },
-    "massive-api": {
-      "description": "Polygon.io + Massive API — reference metadata, news, corporate actions ONLY. NOT for price/ticker data (use dataplat/Schwab).",
-      "triggers": [
-        "Massive",
-        "Polygon",
-        "reference data",
-        "ticker universe"
-      ],
-      "stack": [
-        "python"
-      ],
-      "depends_on": [],
-      "files": [
-        "SKILL.md",
-        "references/"
-      ],
-      "source_preset": "3epsilon-harness"
-    },
-    "supabase-postgres-best-practices": {
-      "description": "PostgreSQL optimization \u2014 indexing, locking, connections, RLS, partitioning",
-      "triggers": [
-        "supabase",
-        "postgres",
-        "database",
-        "SQL",
-        "index",
-        "query"
-      ],
-      "stack": [
-        "supabase",
-        "postgres"
-      ],
-      "depends_on": [],
-      "files": [
-        "SKILL.md",
-        "references/"
-      ],
-      "source_preset": "3epsilon-harness"
-    },
-    "vercel-react-best-practices": {
-      "description": "React/Next.js optimization \u2014 rendering, async, bundles, SSR",
-      "triggers": [
-        "React",
-        "Next.js",
-        "Vercel",
-        "performance",
-        "rendering"
-      ],
-      "stack": [
-        "react",
-        "nextjs"
-      ],
-      "depends_on": [],
-      "files": [
-        "SKILL.md",
-        "rules/"
-      ],
-      "source_preset": "3epsilon-harness"
+      "files": ["SKILL.md"]
     },
     "ui-design-system": {
-      "description": "Argus visual design system \u2014 tokens, components, typography",
-      "triggers": [
-        "design system",
-        "UI",
-        "styles",
-        "theme"
-      ],
-      "stack": [
-        "react"
-      ],
+      "description": "Argus visual design system — tokens, components, typography",
+      "triggers": ["design system", "UI", "styles", "theme"],
+      "stack": ["react"],
       "depends_on": [],
-      "files": [
-        "SKILL.md"
-      ],
-      "source_preset": "3epsilon-harness"
+      "files": ["SKILL.md"]
     },
-    "widget-builder": {
-      "description": "Widget creation patterns for the Argus canvas system",
-      "triggers": [
-        "widget",
-        "canvas",
-        "chart component"
-      ],
-      "stack": [
-        "react"
-      ],
-      "depends_on": [
-        "ui-design-system"
-      ],
-      "files": [
-        "SKILL.md"
-      ],
-      "source_preset": "3epsilon-harness"
+    "typescript-best-practices": {
+      "description": "TypeScript coding standards and conventions for Argus",
+      "triggers": ["TypeScript", "TS", "type safety"],
+      "stack": ["typescript"],
+      "depends_on": [],
+      "files": ["SKILL.md"]
+    },
+    "testing-patterns": {
+      "description": "Vitest, React Testing Library, backend service tests",
+      "triggers": ["test", "vitest", "coverage"],
+      "stack": ["typescript", "python"],
+      "depends_on": [],
+      "files": ["SKILL.md"]
     },
     "polymarket-api": {
-      "description": "Polymarket CLOB API integration",
-      "triggers": [
-        "polymarket",
-        "prediction market"
-      ],
-      "stack": [
-        "python"
-      ],
+      "description": "Polymarket CLOB API, Gamma API, on-chain data",
+      "triggers": ["polymarket", "prediction market"],
+      "stack": ["python"],
       "depends_on": [],
-      "files": [
-        "SKILL.md"
-      ],
-      "source_preset": "3epsilon-harness"
-    },
-    "refactor-migrator": {
-      "description": "Code migration and refactoring patterns",
-      "triggers": [
-        "refactor",
-        "migrate",
-        "restructure"
-      ],
-      "stack": [],
-      "depends_on": [],
-      "files": [
-        "SKILL.md"
-      ],
-      "source_preset": "3epsilon-harness"
+      "files": ["SKILL.md"]
     }
   }
 }

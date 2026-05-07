@@ -1,0 +1,15 @@
+{
+  "extends": "../api/tsconfig.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "baseUrl": "..",
+    "types": ["node", "vite/client"],
+    "paths": {
+      "@/*": ["src/*"],
+      "@api/*": ["api/*"],
+      "@electron/*": ["electron/*"]
+    }
+  },
+  "include": ["**/*.ts", "../src/types/**/*.ts"],
+  "exclude": ["node_modules", "../node_modules"]
+}

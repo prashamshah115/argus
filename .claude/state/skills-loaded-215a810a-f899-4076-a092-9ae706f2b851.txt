@@ -1,0 +1,8 @@
+dataplat
+macro-domain
+market-data-domain
+financials-domain
+options-domain
+sdk-bridge
+backfill-operations
+algo-pipeline

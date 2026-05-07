@@ -58,8 +58,23 @@ import type {
   CommodityRatio,
 } from '@dataplat/sdk';
 
+const TARGET = (import.meta.env.VITE_TARGET as 'electron' | 'web' | undefined) ?? 'web';
+
 async function invoke<T>(channel: string, data?: unknown): Promise<T> {
-  return window.argus.invoke(channel, data) as Promise<T>;
+  if (TARGET === 'electron') {
+    return window.argus.invoke(channel, data) as Promise<T>;
+  }
+  const res = await fetch('/api/invoke', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    credentials: 'include',
+    body: JSON.stringify({ channel, params: data ?? null }),
+  });
+  if (!res.ok) {
+    const text = await res.text().catch(() => '');
+    throw new Error(`POST /api/invoke ${res.status}: ${text}`);
+  }
+  return res.json() as Promise<T>;
 }
 
 // ── OHLCV ──────────────────────────────────────────────────────────
@@ -339,15 +354,26 @@ import type {
   UpcomingDividend,
   InsiderTrade,
   InsiderMonthly,
-  InstitutionalHolder,
   MaterialEvent,
   SecFiling,
   DilutionSnapshot,
   DilutionTimeSeriesPoint,
 } from '@dataplat/sdk';
 
+// `getInsitutionalHolders` returns the v1-compat shape from `v_institutional_latest`
+// (one row per holder × ticker, latest filing). The v2 row-level 13D/13G shape is
+// exposed as `InstitutionalHolder13DG` via `getInstitutionalHolders13DG`.
+export interface InstitutionalHolder {
+  name: string;
+  sharesHeld: number;
+  classPct: number | null;
+  filedDate: string;
+  formType: string;
+  filingUrl: string;
+}
+
 export type { MarketBreadth, HighLowCounts, HighLowTicker, NotableInsiderBuy, UpcomingDividend };
-export type { InsiderTrade, InsiderMonthly, InstitutionalHolder, MaterialEvent, SecFiling, DilutionSnapshot, DilutionTimeSeriesPoint };
+export type { InsiderTrade, InsiderMonthly, MaterialEvent, SecFiling, DilutionSnapshot, DilutionTimeSeriesPoint };
 export type { SDKDividendChange };
 
 export async function getMarketBreadth(): Promise<MarketBreadth> {
@@ -555,6 +581,580 @@ export async function getCommodityRatios(
   lookbackDays?: number,
 ): Promise<CommodityRatio[]> {
   return invoke('argus:commodities:ratios', { lookbackDays });
+}
+
+// ── Analyst (v2 Premium) ───────────────────────────────────────────
+
+import type {
+  AnalystEstimate,
+  AnalystEstimatePeriod,
+  PriceTargetConsensus,
+  PriceTargetChange,
+  AnalystGrade,
+  AnalystGradesConsensus,
+} from '@dataplat/sdk';
+
+export type {
+  AnalystEstimate, AnalystEstimatePeriod, PriceTargetConsensus, PriceTargetChange,
+  AnalystGrade, AnalystGradesConsensus,
+};
+
+export async function getAnalystEstimates(
+  ticker: string,
+  params?: { period?: AnalystEstimatePeriod; start?: string; end?: string },
+): Promise<AnalystEstimate[]> {
+  return invoke('argus:analyst:estimates', { ticker, ...params });
+}
+
+export async function getPriceTargetConsensus(
+  ticker: string,
+): Promise<PriceTargetConsensus | null> {
+  return invoke('argus:analyst:price-target', { ticker });
+}
+
+export async function getPriceTargetChanges(
+  ticker: string,
+  params?: DateRangeParams & { limit?: number },
+): Promise<PriceTargetChange[]> {
+  return invoke('argus:analyst:price-target-changes', { ticker, ...params });
+}
+
+export async function getAnalystGrades(
+  ticker: string,
+  params?: DateRangeParams & { limit?: number },
+): Promise<AnalystGrade[]> {
+  return invoke('argus:analyst:grades', { ticker, ...params });
+}
+
+export async function getAnalystGradesConsensus(
+  ticker: string,
+): Promise<AnalystGradesConsensus | null> {
+  return invoke('argus:analyst:grades-consensus', { ticker });
+}
+
+// ── Calendar (v2) ──────────────────────────────────────────────────
+
+export interface EarningsCalendarEntry {
+  ticker: string;
+  reportDate: string;
+  epsActual: number | null;
+  epsEstimated: number | null;
+  revenueActual: number | null;
+  revenueEstimated: number | null;
+  lastUpdated: string;
+}
+
+export interface EarningsSurprise {
+  ticker: string;
+  reportDate: string;
+  epsActual: number | null;
+  epsEstimated: number | null;
+  epsSurprise: number | null;
+  epsSurprisePct: number | null;
+  revenueActual: number | null;
+  revenueEstimated: number | null;
+  revenueSurprise: number | null;
+  revenueSurprisePct: number | null;
+}
+
+export interface UpcomingEarnings {
+  ticker: string;
+  reportDate: string;
+  epsEstimated: number | null;
+  revenueEstimated: number | null;
+  daysUntil: number;
+}
+
+export async function getEarningsCalendar(
+  ticker: string,
+  params?: DateRangeParams,
+): Promise<EarningsCalendarEntry[]> {
+  return invoke('argus:calendar:earnings', { ticker, ...params });
+}
+
+export async function getEarningsSurprises(
+  ticker: string,
+  params?: DateRangeParams & { limit?: number },
+): Promise<EarningsSurprise[]> {
+  return invoke('argus:calendar:earnings-surprises', { ticker, ...params });
+}
+
+export async function getUpcomingEarnings(
+  days?: number,
+  tickers?: string[],
+): Promise<UpcomingEarnings[]> {
+  return invoke('argus:calendar:upcoming-earnings', { days, tickers });
+}
+
+// ── COT (v2) ───────────────────────────────────────────────────────
+
+import type { COTReport } from '@dataplat/sdk';
+export type { COTReport };
+
+export interface COTNetPositioning {
+  symbol: string;
+  name: string;
+  reportDate: string;
+  noncommercialNet: number;
+  commercialNet: number;
+  nonreportableNet: number;
+  netChange: number | null;
+}
+
+export async function getCOTReports(
+  symbol: string,
+  params?: DateRangeParams & { limit?: number },
+): Promise<COTReport[]> {
+  return invoke('argus:cot:reports', { symbol, ...params });
+}
+
+export async function getCOTReportLatest(symbol: string): Promise<COTReport | null> {
+  return invoke('argus:cot:latest', { symbol });
+}
+
+export async function getCOTSymbols(): Promise<{ symbol: string; name: string; sector: string }[]> {
+  return invoke('argus:cot:symbols');
+}
+
+export async function getCOTReportsBySector(
+  sector: string,
+  params?: DateRangeParams,
+): Promise<COTReport[]> {
+  return invoke('argus:cot:by-sector', { sector, ...params });
+}
+
+export async function getCOTNetPositioning(): Promise<COTNetPositioning[]> {
+  return invoke('argus:cot:net-positioning');
+}
+
+// ── Gov Trading (v2) ───────────────────────────────────────────────
+
+import type { SenateTrade, HouseTrade } from '@dataplat/sdk';
+export type { SenateTrade, HouseTrade };
+
+export interface GovTradingVolume {
+  ticker: string;
+  senateBuyCount: number;
+  senateSellCount: number;
+  houseBuyCount: number;
+  houseSellCount: number;
+}
+
+export async function getSenateTradesByTicker(
+  params: { ticker: string; limit?: number } & DateRangeParams,
+): Promise<SenateTrade[]> {
+  return invoke('argus:gov:senate-by-ticker', params);
+}
+
+export async function getLatestSenateTrades(
+  params?: { limit?: number } & DateRangeParams,
+): Promise<SenateTrade[]> {
+  return invoke('argus:gov:senate-latest', params);
+}
+
+export async function getHouseTradesByTicker(
+  params: { ticker: string; limit?: number } & DateRangeParams,
+): Promise<HouseTrade[]> {
+  return invoke('argus:gov:house-by-ticker', params);
+}
+
+export async function getLatestHouseTrades(
+  params?: { limit?: number } & DateRangeParams,
+): Promise<HouseTrade[]> {
+  return invoke('argus:gov:house-latest', params);
+}
+
+export async function getGovTradingVolume(
+  params: { tickers: string[] } & DateRangeParams,
+): Promise<GovTradingVolume[]> {
+  return invoke('argus:gov:volume', params);
+}
+
+// ── News (v2) ──────────────────────────────────────────────────────
+
+import type { NewsArticle, NewsCategory } from '@dataplat/sdk';
+export type { NewsArticle, NewsCategory };
+
+export async function getNewsByTicker(
+  params: { ticker: string; category?: NewsCategory; limit?: number } & DateRangeParams,
+): Promise<NewsArticle[]> {
+  return invoke('argus:news:by-ticker', params);
+}
+
+export async function getLatestNews(
+  params?: { category?: NewsCategory; limit?: number },
+): Promise<NewsArticle[]> {
+  return invoke('argus:news:latest', params);
+}
+
+export async function getNewsCountByTicker(
+  params: { tickers: string[] } & DateRangeParams,
+): Promise<{ ticker: string; count: number }[]> {
+  return invoke('argus:news:count', params);
+}
+
+// ── Crypto (v2) ────────────────────────────────────────────────────
+
+import type {
+  CryptoOHLCVDaily,
+  CryptoOHLCVIntraday,
+  CryptoOHLCVParams,
+  CryptoIntradayParams,
+  CryptoIntradayInterval,
+} from '@dataplat/sdk';
+
+export type {
+  CryptoOHLCVDaily, CryptoOHLCVIntraday, CryptoOHLCVParams,
+  CryptoIntradayParams, CryptoIntradayInterval,
+};
+
+export async function getCryptoDaily(params: CryptoOHLCVParams): Promise<CryptoOHLCVDaily[]> {
+  return invoke('argus:crypto:daily', params);
+}
+
+export async function getCryptoDailyMulti(
+  symbols: string[], start?: string, end?: string,
+): Promise<CryptoOHLCVDaily[]> {
+  return invoke('argus:crypto:daily-multi', { symbols, start, end });
+}
+
+export async function getCryptoIntraday(
+  params: CryptoIntradayParams,
+): Promise<CryptoOHLCVIntraday[]> {
+  return invoke('argus:crypto:intraday', params);
+}
+
+export async function getCryptoLatest(symbol: string): Promise<CryptoOHLCVDaily | null> {
+  return invoke('argus:crypto:latest', { symbol });
+}
+
+export async function getCryptoSymbols(): Promise<string[]> {
+  return invoke('argus:crypto:symbols');
+}
+
+// ── Forex (v2) ─────────────────────────────────────────────────────
+
+import type {
+  ForexOHLCVDaily,
+  ForexOHLCVIntraday,
+  ForexOHLCVParams,
+  ForexIntradayParams,
+  ForexIntradayInterval,
+} from '@dataplat/sdk';
+
+export type {
+  ForexOHLCVDaily, ForexOHLCVIntraday, ForexOHLCVParams,
+  ForexIntradayParams, ForexIntradayInterval,
+};
+
+export async function getForexDaily(params: ForexOHLCVParams): Promise<ForexOHLCVDaily[]> {
+  return invoke('argus:forex:daily', params);
+}
+
+export async function getForexDailyMulti(
+  symbols: string[], start?: string, end?: string,
+): Promise<ForexOHLCVDaily[]> {
+  return invoke('argus:forex:daily-multi', { symbols, start, end });
+}
+
+export async function getForexIntraday(
+  params: ForexIntradayParams,
+): Promise<ForexOHLCVIntraday[]> {
+  return invoke('argus:forex:intraday', params);
+}
+
+export async function getForexLatest(symbol: string): Promise<ForexOHLCVDaily | null> {
+  return invoke('argus:forex:latest', { symbol });
+}
+
+export async function getForexSymbols(): Promise<string[]> {
+  return invoke('argus:forex:symbols');
+}
+
+// ── Indexes (v2) ───────────────────────────────────────────────────
+
+import type {
+  IndexOHLCVDaily,
+  IndexOHLCVIntraday,
+  IndexOHLCVParams,
+  IndexIntradayParams,
+  IndexIntradayInterval,
+} from '@dataplat/sdk';
+
+export type {
+  IndexOHLCVDaily, IndexOHLCVIntraday, IndexOHLCVParams,
+  IndexIntradayParams, IndexIntradayInterval,
+};
+
+export async function getIndexDaily(params: IndexOHLCVParams): Promise<IndexOHLCVDaily[]> {
+  return invoke('argus:indexes:daily', params);
+}
+
+export async function getIndexDailyMulti(
+  symbols: string[], start?: string, end?: string,
+): Promise<IndexOHLCVDaily[]> {
+  return invoke('argus:indexes:daily-multi', { symbols, start, end });
+}
+
+export async function getIndexIntraday(
+  params: IndexIntradayParams,
+): Promise<IndexOHLCVIntraday[]> {
+  return invoke('argus:indexes:intraday', params);
+}
+
+export async function getIndexLatest(symbol: string): Promise<IndexOHLCVDaily | null> {
+  return invoke('argus:indexes:latest', { symbol });
+}
+
+export async function getIndexSymbols(): Promise<string[]> {
+  return invoke('argus:indexes:symbols');
+}
+
+// ── ETF (v2) ───────────────────────────────────────────────────────
+
+import type {
+  ETFInfo,
+  ETFHolding,
+  ETFSectorWeighting,
+  ETFCountryWeighting,
+  ETFAssetExposure,
+} from '@dataplat/sdk';
+
+export type {
+  ETFInfo, ETFHolding, ETFSectorWeighting, ETFCountryWeighting, ETFAssetExposure,
+};
+
+export async function getETFInfo(symbol: string): Promise<ETFInfo | null> {
+  return invoke('argus:etf:info', { symbol });
+}
+
+export async function getETFInfoMulti(symbols: string[]): Promise<ETFInfo[]> {
+  return invoke('argus:etf:info-multi', { symbols });
+}
+
+export async function searchETFs(query: string, limit?: number): Promise<ETFInfo[]> {
+  return invoke('argus:etf:search', { query, limit });
+}
+
+export async function getETFHoldings(
+  etfSymbol: string, asOfDate?: string,
+): Promise<ETFHolding[]> {
+  return invoke('argus:etf:holdings', { etfSymbol, asOfDate });
+}
+
+export async function getETFSectorWeightings(
+  etfSymbol: string, asOfDate?: string,
+): Promise<ETFSectorWeighting[]> {
+  return invoke('argus:etf:sectors', { etfSymbol, asOfDate });
+}
+
+export async function getETFCountryWeightings(
+  etfSymbol: string, asOfDate?: string,
+): Promise<ETFCountryWeighting[]> {
+  return invoke('argus:etf:countries', { etfSymbol, asOfDate });
+}
+
+export async function getETFsHoldingAsset(
+  holdingSymbol: string, limit?: number,
+): Promise<ETFAssetExposure[]> {
+  return invoke('argus:etf:reverse-lookup', { holdingSymbol, limit });
+}
+
+export async function getETFSymbols(): Promise<string[]> {
+  return invoke('argus:etf:symbols');
+}
+
+// ── Company extras (v2) ────────────────────────────────────────────
+//
+// `getInstitutionalHolders13DG` returns the v2 row-level 13D/13G shape exposed
+// from the SDK as `InstitutionalHolder`. We rename it here to `InstitutionalHolder13DG`
+// so consumers don't collide with the v1-compat shape returned by `getInstitutionalHolders`.
+
+import type {
+  CompanyExecutive,
+  CompanyPeer,
+  ShareFloat,
+  MarketCapHistory,
+  MergerAcquisition,
+  InstitutionalHolder as InstitutionalHolder13DG,
+} from '@dataplat/sdk';
+
+export type {
+  CompanyExecutive, CompanyPeer, ShareFloat, MarketCapHistory, MergerAcquisition,
+  InstitutionalHolder13DG,
+};
+
+export async function getCompanyExecutives(
+  ticker: string, year?: number,
+): Promise<CompanyExecutive[]> {
+  return invoke('argus:company:executives', { ticker, year });
+}
+
+export async function getCompanyPeers(ticker: string): Promise<CompanyPeer[]> {
+  return invoke('argus:company:peers', { ticker });
+}
+
+export async function getShareFloat(
+  ticker: string, limit?: number,
+): Promise<ShareFloat[]> {
+  return invoke('argus:company:share-float', { ticker, limit });
+}
+
+export async function getLatestShareFloat(ticker: string): Promise<ShareFloat | null> {
+  return invoke('argus:company:share-float-latest', { ticker });
+}
+
+export async function getMarketCapHistory(
+  ticker: string, start?: string, end?: string,
+): Promise<MarketCapHistory[]> {
+  return invoke('argus:company:market-cap', { ticker, start, end });
+}
+
+export async function getMergersAcquisitions(
+  ticker: string, limit?: number,
+): Promise<MergerAcquisition[]> {
+  return invoke('argus:company:m-and-a', { ticker, limit });
+}
+
+export async function searchMergersAcquisitions(
+  query: string, limit?: number,
+): Promise<MergerAcquisition[]> {
+  return invoke('argus:company:m-and-a-search', { query, limit });
+}
+
+export async function getInstitutionalHolders13DG(
+  ticker: string, limit?: number,
+): Promise<InstitutionalHolder13DG[]> {
+  return invoke('argus:company:institutional-13dg', { ticker, limit });
+}
+
+export async function getInstitutionalHolderFilings(
+  reporterName: string, limit?: number,
+): Promise<InstitutionalHolder13DG[]> {
+  return invoke('argus:company:institutional-by-reporter', { reporterName, limit });
+}
+
+// ── Metrics (FMP-computed, v2) ─────────────────────────────────────
+
+import type {
+  FinancialRatios,
+  FinancialRatiosTTM,
+  KeyMetrics,
+  KeyMetricsTTM,
+  GrowthMetrics,
+  EnterpriseValue,
+  DCFValuation,
+  DCFValuationFlavor,
+  OwnerEarnings,
+  FinancialScores,
+  FiscalPeriodMetric,
+} from '@dataplat/sdk';
+
+export type {
+  FinancialRatios, FinancialRatiosTTM, KeyMetrics, KeyMetricsTTM, GrowthMetrics,
+  EnterpriseValue, DCFValuation, DCFValuationFlavor, OwnerEarnings, FinancialScores,
+  FiscalPeriodMetric,
+};
+
+export async function getFinancialRatios(
+  symbol: string, period?: FiscalPeriodMetric, limit?: number,
+): Promise<FinancialRatios[]> {
+  return invoke('argus:metrics:ratios', { symbol, period, limit });
+}
+
+export async function getFinancialRatiosTTM(symbol: string): Promise<FinancialRatiosTTM | null> {
+  return invoke('argus:metrics:ratios-ttm', { symbol });
+}
+
+export async function getKeyMetrics(
+  symbol: string, period?: FiscalPeriodMetric, limit?: number,
+): Promise<KeyMetrics[]> {
+  return invoke('argus:metrics:key-metrics', { symbol, period, limit });
+}
+
+export async function getKeyMetricsTTM(symbol: string): Promise<KeyMetricsTTM | null> {
+  return invoke('argus:metrics:key-metrics-ttm', { symbol });
+}
+
+export async function getGrowthMetrics(
+  symbol: string, period?: FiscalPeriodMetric, limit?: number,
+): Promise<GrowthMetrics[]> {
+  return invoke('argus:metrics:growth', { symbol, period, limit });
+}
+
+export async function getEnterpriseValue(
+  symbol: string, start?: string, end?: string,
+): Promise<EnterpriseValue[]> {
+  return invoke('argus:metrics:enterprise-value', { symbol, start, end });
+}
+
+export async function getDCFValuation(
+  symbol: string, flavor?: DCFValuationFlavor,
+): Promise<DCFValuation[]> {
+  return invoke('argus:metrics:dcf', { symbol, flavor });
+}
+
+export async function getOwnerEarnings(
+  symbol: string, period?: FiscalPeriodMetric, limit?: number,
+): Promise<OwnerEarnings[]> {
+  return invoke('argus:metrics:owner-earnings', { symbol, period, limit });
+}
+
+export async function getFinancialScores(symbol: string): Promise<FinancialScores | null> {
+  return invoke('argus:metrics:scores', { symbol });
+}
+
+// ── EIA extras (v2) ────────────────────────────────────────────────
+
+import type { EIAPetroleumWeekly, EIAPetroleumMonthly } from '@dataplat/sdk';
+export type { EIAPetroleumWeekly, EIAPetroleumMonthly };
+
+export interface PetroleumSupplyDemand {
+  date: string;
+  crudeProduction: number | null;
+  crudeImports: number | null;
+  crudeExports: number | null;
+  crudeNetImports: number | null;
+  crudeStocks: number | null;
+  sprStocks: number | null;
+  totalStocks: number | null;
+  productSupplied: number | null;
+  refineryUtilization: number | null;
+  daysOfSupply: number | null;
+  crudeStocksWow: number | null;
+  sprStocksWow: number | null;
+}
+
+export async function getEIAPetroleumWeeklyLatest(): Promise<EIAPetroleumWeekly | null> {
+  return invoke('argus:eia:weekly-latest');
+}
+
+export async function getEIAPetroleumMonthly(
+  params?: DateRangeParams,
+): Promise<EIAPetroleumMonthly[]> {
+  return invoke('argus:eia:monthly', params);
+}
+
+export async function getPetroleumSupplyDemand(
+  params?: DateRangeParams,
+): Promise<PetroleumSupplyDemand[]> {
+  return invoke('argus:eia:supply-demand', params);
+}
+
+// ── Extras: market / options / macro ───────────────────────────────
+
+export async function getSparkline(ticker: string, days?: number): Promise<MiniBar[]> {
+  return invoke('argus:market:sparkline-one', { ticker, days });
+}
+
+export async function getLatestTradeDate(underlying: string): Promise<string | null> {
+  return invoke('argus:options:latest-trade-date', { underlying });
+}
+
+export async function getYieldCurveTimeSeries(
+  dates: string[],
+): Promise<{ date: string; curve: YieldCurvePoint[] }[]> {
+  return invoke('argus:macro:yieldcurve-multi', { dates });
 }
 
 // ── Status ─────────────────────────────────────────────────────────
