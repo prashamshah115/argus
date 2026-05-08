@@ -12,6 +12,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import * as sdk from '@dataplat/sdk';
 import { createInvokeRoute } from '@api/invoke';
+import { requireAuth } from '@api/auth';
 import { Hono } from 'hono';
 
 // Mock the SDK so no real ClickHouse connection is attempted.
@@ -23,8 +24,16 @@ vi.mock('@dataplat/sdk', async (orig) => {
     getMarketBreadth: vi.fn(),
     getCryptoSymbols: vi.fn(),
     getSchema: vi.fn(),
+    rawQuery: vi.fn(),
   };
 });
+
+vi.mock('@api/auth', () => ({
+  requireAuth: vi.fn(async (c: { set: (k: string, v: string) => void }, next: () => Promise<void>) => {
+    c.set('userId', 'test-user-id');
+    return next();
+  }),
+}));
 
 // Mock the client singleton.
 const mockPing = vi.fn();
@@ -41,6 +50,10 @@ function buildApp(): Hono {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  vi.mocked(requireAuth).mockImplementation(async (c, next) => {
+    (c as { set: (k: string, v: string) => void }).set('userId', 'test-user-id');
+    return next();
+  });
   // Reset handler cache between tests (module-level singleton in invoke.ts).
   // We do this by re-importing the module fresh or resetting via mock.
   // Since the singleton is scoped to the module, clearing mocks is sufficient
@@ -48,6 +61,22 @@ beforeEach(() => {
 });
 
 describe('POST /api/invoke — dispatcher', () => {
+  it('returns 401 when auth fails', async () => {
+    vi.mocked(requireAuth).mockImplementationOnce(async (c) => {
+      return (c as { json: (b: unknown, s: number) => Response }).json({ error: 'unauthorized' }, 401);
+    });
+
+    const app = buildApp();
+    const res = await app.request('/api/invoke', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ channel: 'argus:status:ping', params: null }),
+    });
+
+    expect(res.status).toBe(401);
+    expect(await res.json()).toEqual({ error: 'unauthorized' });
+  });
+
   // ── 1. Unknown channel → 400 ──────────────────────────────────────────────
   it('returns 400 for an unknown channel', async () => {
     const app = buildApp();
@@ -120,6 +149,21 @@ describe('POST /api/invoke — dispatcher', () => {
 
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual(['BTC', 'ETH']);
+  });
+
+  it('blocks raw SQL from the browser dispatcher', async () => {
+    const app = buildApp();
+    const res = await app.request('/api/invoke', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ channel: 'argus:sql:query', params: { sql: 'select 1' } }),
+    });
+
+    expect(res.status).toBe(403);
+    const body = await res.json() as { error: string; channel: string };
+    expect(body.error).toBe('forbidden_channel');
+    expect(body.channel).toBe('argus:sql:query');
+    expect(sdk.rawQuery).not.toHaveBeenCalled();
   });
 
   // ── 3. Handler throws → 500 with sanitized error ──────────────────────────

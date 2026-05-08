@@ -5,6 +5,7 @@ import electron from 'vite-plugin-electron/simple';
 import path from 'node:path';
 
 export default defineConfig({
+  base: './',
   define: {
     'import.meta.env.VITE_TARGET': JSON.stringify('electron'),
   },
