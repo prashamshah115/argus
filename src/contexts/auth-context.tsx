@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import type { Session, User } from '@supabase/supabase-js';
-import { supabase } from '@/lib/supabase';
+import { supabase, supabaseConfigError } from '@/lib/supabase';
 
 // ---------------------------------------------------------------------------
 // Types
@@ -15,6 +15,7 @@ interface AuthContextValue {
   session: Session | null;
   user: User | null;
   loading: boolean;
+  authConfigError: string | null;
   signInWithPassword: (email: string, password: string) => Promise<AuthResult>;
   signUpWithPassword: (email: string, password: string) => Promise<AuthResult>;
   sendMagicLink: (email: string) => Promise<AuthResult>;
@@ -41,6 +42,11 @@ export function AuthProvider({ children }: AuthProviderProps) {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
+    if (!supabase) {
+      setLoading(false);
+      return;
+    }
+
     supabase.auth.getSession()
       .then(({ data }) => {
         setSession(data.session);
@@ -60,11 +66,15 @@ export function AuthProvider({ children }: AuthProviderProps) {
   }, []);
 
   const signInWithPassword = async (email: string, password: string): Promise<AuthResult> => {
+    if (!supabase) return { error: supabaseConfigError ?? 'Authentication is not configured.' };
+
     const { error } = await supabase.auth.signInWithPassword({ email, password });
     return { error: error?.message ?? null };
   };
 
   const signUpWithPassword = async (email: string, password: string): Promise<AuthResult> => {
+    if (!supabase) return { error: supabaseConfigError ?? 'Authentication is not configured.' };
+
     const { data, error } = await supabase.auth.signUp({
       email,
       password,
@@ -79,6 +89,8 @@ export function AuthProvider({ children }: AuthProviderProps) {
   };
 
   const sendMagicLink = async (email: string): Promise<AuthResult> => {
+    if (!supabase) return { error: supabaseConfigError ?? 'Authentication is not configured.' };
+
     const { error } = await supabase.auth.signInWithOtp({
       email,
       options: { emailRedirectTo: window.location.origin },
@@ -87,6 +99,8 @@ export function AuthProvider({ children }: AuthProviderProps) {
   };
 
   const resetPassword = async (email: string): Promise<AuthResult> => {
+    if (!supabase) return { error: supabaseConfigError ?? 'Authentication is not configured.' };
+
     const { error } = await supabase.auth.resetPasswordForEmail(email, {
       redirectTo: `${window.location.origin}/reset-password`,
     });
@@ -94,6 +108,8 @@ export function AuthProvider({ children }: AuthProviderProps) {
   };
 
   const signOut = async (): Promise<void> => {
+    if (!supabase) return;
+
     await supabase.auth.signOut();
   };
 
@@ -101,6 +117,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
     session,
     user: session?.user ?? null,
     loading,
+    authConfigError: supabaseConfigError,
     signInWithPassword,
     signUpWithPassword,
     sendMagicLink,
