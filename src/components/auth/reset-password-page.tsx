@@ -4,7 +4,7 @@ import { Eye, EyeOff } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useAuth } from '@/hooks/use-auth';
 import { cn } from '@/lib/utils';
-import { supabase } from '@/lib/supabase';
+import { supabase, supabaseConfigError } from '@/lib/supabase';
 
 type FormState = 'idle' | 'loading' | 'success' | 'error';
 
@@ -24,6 +24,12 @@ export function ResetPasswordPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+
+    if (!supabase) {
+      setErrorMsg(supabaseConfigError ?? 'Authentication is not configured.');
+      setState('error');
+      return;
+    }
 
     if (!session) {
       setErrorMsg('Password reset session is missing. Request a fresh reset link and open it in this browser.');
