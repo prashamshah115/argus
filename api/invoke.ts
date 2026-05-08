@@ -1,8 +1,10 @@
 import { Hono } from 'hono';
 import { DATA_CHANNELS, buildHandlers, type DataChannel } from '../electron/ipc-handlers.js';
+import { requireAuth } from './auth.js';
 import { getClient } from './client.js';
 
 const ALLOWED = new Set<string>(DATA_CHANNELS);
+const BLOCKED_WEB_CHANNELS = new Set<string>(['argus:sql:query']);
 
 let cachedHandlers: ReturnType<typeof buildHandlers> | null = null;
 function getHandlers(): ReturnType<typeof buildHandlers> {
@@ -12,6 +14,8 @@ function getHandlers(): ReturnType<typeof buildHandlers> {
 
 export function createInvokeRoute(): Hono {
   const app = new Hono();
+
+  app.use('*', requireAuth);
 
   app.post('/', async (c) => {
     let body: { channel?: unknown; params?: unknown };
@@ -23,6 +27,9 @@ export function createInvokeRoute(): Hono {
     const { channel, params } = body;
     if (typeof channel !== 'string' || !ALLOWED.has(channel)) {
       return c.json({ error: 'unknown_channel', channel }, 400);
+    }
+    if (BLOCKED_WEB_CHANNELS.has(channel)) {
+      return c.json({ error: 'forbidden_channel', channel }, 403);
     }
     try {
       const result = await getHandlers()[channel as DataChannel](params);
