@@ -10,7 +10,7 @@ type FormState = 'idle' | 'loading' | 'sent' | 'confirm-email' | 'error';
 const MIN_PASSWORD_LEN = 8;
 
 export function LoginPage() {
-  const { signInWithPassword, signUpWithPassword, resetPassword } = useAuth();
+  const { authConfigError, signInWithPassword, signUpWithPassword, resetPassword } = useAuth();
 
   const [mode, setMode] = useState<Mode>('sign-in');
   const [email, setEmail] = useState('');
@@ -166,6 +166,12 @@ export function LoginPage() {
         </div>
       )}
 
+      {authConfigError && (
+        <div role="alert" className="mt-5 rounded-md border border-negative/40 bg-negative-dim px-3 py-2 text-left text-[12px] text-negative">
+          {authConfigError}
+        </div>
+      )}
+
       <form onSubmit={handleSubmit} noValidate className="mt-5 text-left">
         <div className="mb-4">
           <label
@@ -255,7 +261,7 @@ export function LoginPage() {
           type="submit"
           variant="primary"
           size="lg"
-          disabled={state === 'loading'}
+          disabled={state === 'loading' || Boolean(authConfigError)}
           className="w-full font-semibold"
         >
           {submitLabel}
